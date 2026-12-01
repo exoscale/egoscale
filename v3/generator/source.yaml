@@ -1374,19 +1374,23 @@ components:
           maxLength: 4096
         labels:
           $ref: '#/components/schemas/labels'
+        ipv6-block:
+          type: string
+          description: '[BETA] Subnet ipv6 CIDR, empty string if the subnet has no IPv6 block'
         name:
           type: string
           maxLength: 255
           minLength: 1
         ipv4-block:
           type: string
-          description: Subnet ipv4 CIDR
+          description: Subnet ipv4 CIDR, empty string if the subnet has no IPv4 block
         addressfamily:
           type: string
           enum:
             - inet4
             - dual
-          description: Whether the subnet support IPv4 and/or IPv6
+            - inet6
+          description: Whether the subnet supports IPv4 and/or IPv6. `inet6` and `dual` are in private beta
         address-space:
           type: string
           enum:
@@ -1405,7 +1409,11 @@ components:
               ipv4:
                 type: string
                 format: ipv4
-                description: The ipv4 associated with the instance in this subnet
+                description: The ipv4 associated with the instance in this subnet, empty string if the subnet has no IPv4 block
+              ipv6:
+                type: string
+                format: ipv6
+                description: '[BETA] The ipv6 associated with the instance in this subnet, empty string if the subnet has no IPv6 block'
             description: Subnet attachments
           description: Instances attached to the subnet
         id:
@@ -2485,35 +2493,39 @@ components:
     list-subnet-entry:
       type: object
       properties:
-        id:
+        description:
           type: string
-          format: uuid
+          maxLength: 4096
+        labels:
+          $ref: '#/components/schemas/labels'
+        ipv6-block:
+          type: string
+          description: '[BETA] Subnet ipv6 CIDR, empty string if the subnet has no IPv6 block'
         name:
           type: string
           maxLength: 255
           minLength: 1
-        description:
+        ipv4-block:
           type: string
-          maxLength: 4096
-        created-at:
-          type: string
-          format: date-time
+          description: Subnet ipv4 CIDR, empty string if the subnet has no IPv4 block
         addressfamily:
           type: string
           enum:
             - inet4
             - dual
-          description: Whether the subnet supports IPv4 and/or IPv6
+            - inet6
+          description: Whether the subnet supports IPv4 and/or IPv6. `inet6` and `dual` are in private beta
         address-space:
           type: string
           enum:
             - private
           description: Whether the subnet is private or public
-        ipv4-block:
+        id:
           type: string
-          description: Subnet ipv4 CIDR
-        labels:
-          $ref: '#/components/schemas/labels'
+          format: uuid
+        created-at:
+          type: string
+          format: date-time
       description: Subnet
     dbaas-service-logs:
       type: object
@@ -7710,7 +7722,11 @@ components:
                   ipv4:
                     type: string
                     format: ipv4
-                    description: Instance Subnet ipv4 address
+                    description: Instance Subnet ipv4 address, empty string if the subnet has no IPv4 block
+                  ipv6:
+                    type: string
+                    format: ipv6
+                    description: '[BETA] Instance Subnet ipv6 address, empty string if the subnet has no IPv6 block'
                 description: VPC subnet
               description: Instances attached to the subnet
           description: VPC
@@ -7835,6 +7851,7 @@ components:
           description: A human-readable display name uniquely identifying the KMS key within the tenant space.
         description:
           type: string
+          maxLength: 1024
           description: An optional detailed description providing additional context about the key's intended use case.
         usage:
           type: string
@@ -8211,7 +8228,7 @@ components:
           description: Cluster endpoint
         allowed-networks:
           $ref: '#/components/schemas/sks-cluster-allowed-networks'
-          description: 'EXPERIMENTAL: List of ranges of allowed IPs using CIDR notation.'
+          description: List of ranges of allowed IPs using CIDR notation.
       description: SKS Cluster
     dbaas-clickhouse-role:
       type: object
@@ -10612,6 +10629,15 @@ components:
           type: array
           items:
             type: string
+    update-kms-key-description-request:
+      type: object
+      required:
+        - description
+      properties:
+        description:
+          type: string
+          maxLength: 1024
+          description: A new detailed description providing additional context about the key's intended use case.
     iam-role:
       type: object
       properties:
@@ -14011,7 +14037,11 @@ paths:
                 ipv4:
                   type: string
                   format: ipv4
-                  description: An optional IPv4 address assign to the instance
+                  description: An optional IPv4 address to assign to the instance
+                ipv6:
+                  type: string
+                  format: ipv6
+                  description: '[BETA] An optional IPv6 address to assign to the instance'
               required:
                 - instance
       operationId: attach-instance-to-subnet
@@ -15352,6 +15382,50 @@ paths:
               required:
                 - instance
       operationId: attach-block-storage-volume-to-instance
+  /kms-key/{id}/update-description:
+    post:
+      tags:
+        - kms-key
+      responses:
+        "200":
+          description: Key description updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/success-response'
+        "400":
+          description: |
+            Errors
+
+            Key Not Found: The request was rejected because the specified KMS Key could not be found.
+
+            Key is Pending Deletion: The request was rejected because it was performed on a key that is pending deletion.
+
+            Not on Default: The request was rejected because the operation is not allowed on the default key.
+
+            Not on Replica: The request was rejected because the operation is not allowed on a replica.
+
+            Bad Request: The request was rejected because of an invalid request body or path parameter.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-response'
+      description: Updates the description of a KMS Key. On a multi-zone key, the change is propagated to its replicas.
+      parameters:
+        - in: path
+          required: true
+          name: id
+          schema:
+            type: string
+            format: uuid
+      summary: Update KMS Key Description
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/update-kms-key-description-request'
+      operationId: update-kms-key-description
   /kms-key/{id}/enable:
     post:
       tags:
@@ -17240,7 +17314,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
+      description: Create a Subnet in a VPC. Only the `inet4` address family is generally available. The `inet6` and `dual` address families (and the `ipv6-block` field) are in private beta.
       parameters:
         - in: path
           required: true
@@ -17269,8 +17343,10 @@ paths:
                 addressfamily:
                   type: string
                   enum:
+                    - inet6
+                    - dual
                     - inet4
-                  description: Whether the subnet supports IPv4 and/or IPv6
+                  description: Whether the subnet supports IPv4 and/or IPv6. Only `inet4` is generally available; `inet6` and `dual` are in private beta
                 address-space:
                   type: string
                   enum:
@@ -17278,7 +17354,10 @@ paths:
                   description: Whether the subnet is private or public
                 ipv4-block:
                   type: string
-                  description: Subnet ipv4 CIDR. Must not overlap with other CIDRs of this VPC
+                  description: Subnet ipv4 CIDR. Required for inet4 and dual subnets. Must be in a private range (RFC 1918) and must not overlap with other CIDRs of this VPC
+                ipv6-block:
+                  type: string
+                  description: '[BETA] Subnet ipv6 CIDR. Required for inet6 and dual subnets. Must be within fd00::/8 (RFC 4193), with a prefix length of at most 64, and must not overlap with other CIDRs of this VPC'
               required:
                 - name
                 - addressfamily
@@ -21150,7 +21229,7 @@ paths:
                   description: Control plane Kubernetes version
                 allowed-networks:
                   $ref: '#/components/schemas/sks-cluster-allowed-networks'
-                  description: 'EXPERIMENTAL: List of ranges of allowed IPs using CIDR notation. Defaults to `["0.0.0.0/0"]`, allowing access to all IPs. (default: ["0.0.0.0/0"])'
+                  description: 'List of ranges of allowed IPs using CIDR notation. Defaults to `["0.0.0.0/0"]`, allowing access to all IPs. (default: ["0.0.0.0/0"])'
               required:
                 - name
                 - level
@@ -21476,7 +21555,7 @@ paths:
                   description: Kubernetes Audit Log Configuration
                 allowed-networks:
                   $ref: '#/components/schemas/sks-cluster-allowed-networks'
-                  description: 'EXPERIMENTAL: List of ranges of allowed IPs using CIDR notation. Defaults to `["0.0.0.0/0"]`, allowing access to all IPs. (default: ["0.0.0.0/0"])'
+                  description: 'List of ranges of allowed IPs using CIDR notation. Defaults to `["0.0.0.0/0"]`, allowing access to all IPs. (default: ["0.0.0.0/0"])'
       operationId: update-sks-cluster
   /quota:
     get:
@@ -25278,6 +25357,10 @@ paths:
                             type: string
                             format: ipv4
                             description: Instance IPv4. Random one if unset
+                          ipv6:
+                            type: string
+                            format: ipv6
+                            description: '[BETA] Instance IPv6. Random one if unset'
                         required:
                           - id
                         description: VPC Subnet attachment

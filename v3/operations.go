@@ -10846,6 +10846,8 @@ type CreateInstanceRequestVpcSubnets struct {
 	ID UUID `json:"id" validate:"required"`
 	// Instance IPv4. Random one if unset
 	Ipv4 net.IP `json:"ipv4,omitempty"`
+	// [BETA] Instance IPv6. Random one if unset
+	Ipv6 net.IP `json:"ipv6,omitempty"`
 }
 
 // Attach the Instance to VPC Subnets
@@ -13301,6 +13303,51 @@ func (c Client) Sign(ctx context.Context, id UUID, req SignRequest) (*SignRespon
 	bodyresp := new(SignResponse)
 	if err := prepareJSONResponse(response, bodyresp); err != nil {
 		return nil, fmt.Errorf("Sign: prepare JSON response: %w", err)
+	}
+
+	return bodyresp, nil
+}
+
+// Updates the description of a KMS Key. On a multi-zone key, the change is propagated to its replicas.
+func (c Client) UpdateKmsKeyDescription(ctx context.Context, id UUID, req UpdateKmsKeyDescriptionRequest) (*SuccessResponse, error) {
+	path := fmt.Sprintf("/kms-key/%v/update-description", id)
+
+	body, err := prepareJSONBody(req)
+	if err != nil {
+		return nil, fmt.Errorf("UpdateKmsKeyDescription: prepare JSON body: %w", err)
+	}
+
+	request, err := http.NewRequestWithContext(ctx, "POST", c.serverEndpoint+path, body)
+	if err != nil {
+		return nil, fmt.Errorf("UpdateKmsKeyDescription: new request: %w", err)
+	}
+
+	request.Header.Add("User-Agent", c.getUserAgent())
+
+	request.Header.Add("Content-Type", "application/json")
+
+	if err := c.executeRequestInterceptors(ctx, request); err != nil {
+		return nil, fmt.Errorf("UpdateKmsKeyDescription: execute request editors: %w", err)
+	}
+
+	if err := c.signRequest(request); err != nil {
+		return nil, fmt.Errorf("UpdateKmsKeyDescription: sign request: %w", err)
+	}
+
+	response, err := c.do(request)
+	if err != nil {
+		return nil, fmt.Errorf("UpdateKmsKeyDescription: http client do: %w", err)
+	}
+
+	if err := handleHTTPErrorResp(response); err != nil {
+		return nil, fmt.Errorf("UpdateKmsKeyDescription: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
+			400: func() any { return new(ErrorResponse) },
+		}))
+	}
+
+	bodyresp := new(SuccessResponse)
+	if err := prepareJSONResponse(response, bodyresp); err != nil {
+		return nil, fmt.Errorf("UpdateKmsKeyDescription: prepare JSON response: %w", err)
 	}
 
 	return bodyresp, nil
@@ -18152,23 +18199,27 @@ const (
 type CreateSubnetRequestAddressfamily string
 
 const (
+	CreateSubnetRequestAddressfamilyInet6 CreateSubnetRequestAddressfamily = "inet6"
+	CreateSubnetRequestAddressfamilyDual  CreateSubnetRequestAddressfamily = "dual"
 	CreateSubnetRequestAddressfamilyInet4 CreateSubnetRequestAddressfamily = "inet4"
 )
 
 type CreateSubnetRequest struct {
 	// Whether the subnet is private or public
 	AddressSpace CreateSubnetRequestAddressSpace `json:"address-space" validate:"required"`
-	// Whether the subnet supports IPv4 and/or IPv6
+	// Whether the subnet supports IPv4 and/or IPv6. Only `inet4` is generally available; `inet6` and `dual` are in private beta
 	Addressfamily CreateSubnetRequestAddressfamily `json:"addressfamily" validate:"required"`
 	Description   string                           `json:"description,omitempty" validate:"omitempty,lte=4096"`
-	// Subnet ipv4 CIDR. Must not overlap with other CIDRs of this VPC
+	// Subnet ipv4 CIDR. Required for inet4 and dual subnets. Must be in a private range (RFC 1918) and must not overlap with other CIDRs of this VPC
 	Ipv4Block string `json:"ipv4-block,omitempty"`
+	// [BETA] Subnet ipv6 CIDR. Required for inet6 and dual subnets. Must be within fd00::/8 (RFC 4193), with a prefix length of at most 64, and must not overlap with other CIDRs of this VPC
+	Ipv6Block string `json:"ipv6-block,omitempty"`
 	Labels    Labels `json:"labels,omitempty"`
 	// Subnet name, up to 255 characters. Must be unique between the subnet of the parent VPC
 	Name string `json:"name" validate:"required,gte=1,lte=255"`
 }
 
-// Create a Subnet
+// Create a Subnet in a VPC. Only the `inet4` address family is generally available. The `inet6` and `dual` address families (and the `ipv6-block` field) are in private beta.
 func (c Client) CreateSubnet(ctx context.Context, vpcID UUID, req CreateSubnetRequest) (*Operation, error) {
 	path := fmt.Sprintf("/vpc/%v/subnet", vpcID)
 
@@ -18331,8 +18382,10 @@ func (c Client) UpdateSubnet(ctx context.Context, vpcID UUID, id UUID, req Updat
 type AttachInstanceToSubnetRequest struct {
 	// Target Instance
 	Instance *InstanceRef `json:"instance" validate:"required"`
-	// An optional IPv4 address assign to the instance
+	// An optional IPv4 address to assign to the instance
 	Ipv4 net.IP `json:"ipv4,omitempty"`
+	// [BETA] An optional IPv6 address to assign to the instance
+	Ipv6 net.IP `json:"ipv6,omitempty"`
 }
 
 // Attach a Compute instance to a Subnet

@@ -304,8 +304,6 @@ func TestDecodeAPIErrorResponse(t *testing.T) {
 	})
 }
 
-// TestAPIErrorMessage verifies Error() keeps "<status>: <message>", which callers
-// match on, and uses the RFC 9457 detail or title when there is no message.
 func TestProblemTypes(t *testing.T) {
 	body := `{"type":"#/problems/kms/key-not-found","title":"Key not found","status":404,"detail":"key 42"}`
 	err := fmt.Errorf("get key: %w", decodeAPIErrorResponse(handleHTTPErrorResp(makeResp(404, body)), nil))

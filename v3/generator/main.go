@@ -76,6 +76,7 @@ func run(openAPISpec, genPathDir, packageName string) error {
 			return fmt.Errorf("%s: %w", o.name, err)
 		}
 	}
+
 	if err := b.Check(); err != nil {
 		return fmt.Errorf("config: %w", err)
 	}

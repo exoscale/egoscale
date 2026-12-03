@@ -163,6 +163,14 @@ change. Don't use `subPath` either: the kubelet doesn't update `subPath` mounts.
 The kubelet propagates a Secret update to the volume within about a minute: if the old key is
 deleted before that, requests fail until the new key reaches the volume.
 
+### Anonymous operations
+
+Some operations are also available without credentials, as marked with an empty `security`
+requirement in the OpenAPI spec. The client signs them like any other request and, when the API
+rejects the credentials (HTTP 401 or 403), retries the request once without the `Authorization`
+header. A caller whose policy denies such an operation gets the public data the operation exposes,
+not an error.
+
 ## Development
 
 The SDK is generated: see the [generator](https://github.com/exoscale/egoscale/tree/master/v3/generator)

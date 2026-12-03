@@ -75,6 +75,7 @@ paths:
   /zones:
     get:
       operationId: list-zones
+      security: []
       parameters:
         - name: state
           in: query
@@ -115,7 +116,6 @@ func buildOperations(t *testing.T) ir.File {
 	t.Helper()
 
 	b := newTestBuilder(t, operationsSpec)
-	b.cfg.SkipAuthOperations = []string{"list-zones"}
 	f, err := b.Operations("v3")
 	require.NoError(t, err)
 
@@ -157,7 +157,8 @@ func TestOperationQueryOptsAndFindable(t *testing.T) {
 	f := buildOperations(t)
 
 	list := decl(t, f, "ListZones").(ir.Operation)
-	require.True(t, list.SkipAuth)
+	require.True(t, list.Anonymous)
+	require.False(t, decl(t, f, "GetFoo").(ir.Operation).Anonymous)
 	require.Equal(t, "ListZonesOpt", list.QueryOpts)
 	require.Equal(t, "/zones", list.Path)
 	require.Nil(t, list.PathArgs)

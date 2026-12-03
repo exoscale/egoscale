@@ -341,6 +341,44 @@ func (c *Client) do(request *http.Request) (*http.Response, error) {
 	return c.send(retry)
 }
 
+// doAnonymous sends request and, when the API rejects the credentials (HTTP 401 or 403), retries
+// the request once without the Authorization header. It supports the operations that are also
+// available without credentials, as marked with an empty security requirement in the OpenAPI
+// spec: a caller whose policy denies the operation still gets the public data it exposes.
+func (c *Client) doAnonymous(request *http.Request) (*http.Response, error) {
+	response, err := c.do(request)
+	if err != nil || !isCredentialsRejected(response) {
+		return response, err
+	}
+	// The request can't be sent again without its body: keep the rejected response.
+	if request.Body != nil && request.GetBody == nil {
+		return response, nil
+	}
+
+	_ = response.Body.Close()
+
+	retry := request.Clone(request.Context())
+	if request.GetBody != nil {
+		body, err := request.GetBody()
+		if err != nil {
+			return response, nil
+		}
+		retry.Body = body
+	}
+	retry.Header.Del("Authorization")
+
+	c.logger.DebugContext(request.Context(), "credentials rejected, retrying the request without authentication")
+
+	return c.send(retry)
+}
+
+// isCredentialsRejected reports whether the API rejected the credentials of a request:
+// HTTP 401 (request not signed) or 403 (bad signature, unknown key, or policy denial).
+// It keeps the response body readable.
+func isCredentialsRejected(response *http.Response) bool {
+	return response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden
+}
+
 // retryWithNewCredentials reloads the credentials of a request signed by c and rejected by the
 // API, and returns a copy of the request signed with the new ones. It returns false if the
 // credentials didn't change, or the request can't be sent again.

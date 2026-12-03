@@ -147,8 +147,10 @@ type Operation struct {
 	Return Type
 	// ErrorResponses are the typed bodies of 4xx/5xx HTTP responses, sorted by code.
 	ErrorResponses []ErrorResponse
-	// SkipAuth is true for operations called without credentials.
-	SkipAuth bool
+	// Anonymous is true for operations marked with an empty security
+	// requirement in the spec: they are also available without credentials,
+	// so a request rejected with HTTP 401 or 403 is retried unsigned once.
+	Anonymous bool
 }
 
 // Param is a method parameter.

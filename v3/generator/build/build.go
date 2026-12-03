@@ -122,6 +122,10 @@ func typeNames(d ir.Decl) []string {
 	return nil
 }
 
-func (b *Builder) skipAuth(operationID string) bool {
-	return slices.Contains(b.cfg.SkipAuthOperations, operationID)
+// anonymous reports whether the spec marks op as available without
+// credentials: an empty security requirement opts the operation out of the
+// global security requirements. It is distinct from no security requirement
+// at all, which inherits the global ones.
+func anonymous(op *v3.Operation) bool {
+	return op.Security != nil && len(op.Security) == 0
 }

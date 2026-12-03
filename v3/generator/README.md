@@ -60,7 +60,6 @@ Generation fails, instead of writing an SDK that doesn't compile or silently cha
   [abbreviation](https://github.com/BluntSporks/abbreviation).
 - `ignored-schemas`: component schemas not generated, e.g. when one would get the same Go name as
   another type.
-- `skip-auth-operations`: operation IDs whose requests are sent without credentials.
 - `ref-overrides`: per Go type name, the Go type to use for a reference of the spec instead of the
   type of the referenced schema. They keep the SDK backward compatible when the spec changes a
   reference, e.g. `CreateInstanceRequest` keeps a `*Template` field when the spec now refers to

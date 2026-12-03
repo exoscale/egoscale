@@ -85,6 +85,13 @@ paths:
           in: query
           schema:
             type: integer
+        - name: labels
+          in: query
+          x-exoscale-query-style: dotted
+          schema:
+            type: object
+            additionalProperties:
+              type: string
       responses:
         "200":
           description: OK
@@ -167,6 +174,7 @@ func TestOperationQueryOptsAndFindable(t *testing.T) {
 		Funcs: []ir.QueryOpt{
 			{Func: "ListZonesWithState", Arg: "state", ArgType: ir.Named("ListZonesState"), Param: "state"},
 			{Func: "ListZonesWithLimit", Arg: "limit", ArgType: ir.Named("int"), Param: "limit"},
+			{Func: "ListZonesWithLabels", Arg: "labels", ArgType: ir.Named("ListZonesLabels"), Param: "labels", Style: "dotted"},
 		},
 	}, decl(t, f, "ListZonesOpt"))
 

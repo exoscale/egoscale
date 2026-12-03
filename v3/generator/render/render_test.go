@@ -40,11 +40,19 @@ func TestQueryOpts(t *testing.T) {
 		Funcs: []ir.QueryOpt{
 			{Func: "ListWithSince", Arg: "since", ArgType: ir.Named("time.Time"), Param: "since"},
 			{Func: "ListWithLimit", Arg: "limit", ArgType: ir.Named("int"), Param: "limit"},
+			{Func: "ListWithLabels", Arg: "labels", ArgType: ir.Map{Elem: ir.Named("string")}, Param: "labels", Style: "dotted"},
 		},
 	})
 	require.Contains(t, got, "type ListOpt func(url.Values)\n")
 	require.Contains(t, got, `q.Add("since", since.Format(time.RFC3339))`)
 	require.Contains(t, got, `q.Add("limit", fmt.Sprint(limit))`)
+	require.Contains(t, got, "func ListWithLabels(labels map[string]string) ListOpt {\n"+
+		"\treturn func(q url.Values) {\n"+
+		"\t\tfor k, v := range labels {\n"+
+		"\t\t\tq.Add(\"labels.\"+k, v)\n"+
+		"\t\t}\n"+
+		"\t}\n"+
+		"}\n")
 }
 
 func TestOperation(t *testing.T) {

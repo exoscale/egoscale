@@ -95,6 +95,24 @@ Generation fails, instead of writing an SDK that doesn't compile or silently cha
 
 - `x-go-findable` (`"1"` or `"2"`) picks the fields a `Find` method matches, see below.
 
+- `x-exoscale-query-style: dotted` on a query parameter serializes a map parameter as one
+  `<param>.<key>=<value>` query parameter per entry, instead of a single value. The parameter
+  schema must be an object with string `additionalProperties`, either directly or on one of its
+  `oneOf` branches (the other branches are ignored):
+
+  ```yaml
+  labels:
+    in: query
+    schema:
+      type: object
+      additionalProperties:
+        type: string
+      x-exoscale-query-style: dotted
+  ```
+
+  generates `func ListFoosWithLabels(labels map[string]string) ListFoosOpt` which adds
+  `labels.<key>=<value>` query parameters to the request.
+
 ## `Find` methods
 
 The response of a list operation (its operation ID starts with `list`) gets a `Find<Item>` method.

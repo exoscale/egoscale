@@ -293,8 +293,15 @@ func (b *Builder) parameterSchemas(decls *[]ir.Decl, funcName string, op *v3.Ope
 
 		if p.In == "query" {
 			var typ ir.Type = ir.Named(paramTypeName)
-			if simple {
-				var err error
+			var style string
+			elem, dotted, err := dottedMap(s)
+			if err != nil {
+				return "", fmt.Errorf("query param %s: %w", p.Name, err)
+			}
+			switch {
+			case dotted:
+				typ, style = ir.Map{Elem: elem}, queryStyleDotted
+			case simple:
 				if typ, err = simpleType(s); err != nil {
 					return "", fmt.Errorf("query param %s: %w", p.Name, err)
 				}
@@ -304,7 +311,12 @@ func (b *Builder) parameterSchemas(decls *[]ir.Decl, funcName string, op *v3.Ope
 				Arg:     b.names.LowerCamel(p.Name),
 				ArgType: typ,
 				Param:   p.Name,
+				Style:   style,
 			})
+			// Dotted params are map types, no declaration needed.
+			if dotted {
+				continue
+			}
 		}
 
 		// Simple types have no declaration.
@@ -335,6 +347,79 @@ func (b *Builder) parameterSchemas(decls *[]ir.Decl, funcName string, op *v3.Ope
 	}
 
 	return queryOpts.Type, b.emit(decls, queryOpts, origin)
+}
+
+// queryStyleDotted is the value of x-exoscale-query-style that serializes each
+// entry of a map parameter as a <param>.<key>=<value> query parameter.
+const queryStyleDotted = "dotted"
+
+// dottedMap returns the element type of a query parameter serialized as
+// <param>.<key>=<value> query parameters (x-exoscale-query-style: dotted),
+// looking at the schema itself and then its oneOf branches (e.g. a legacy
+// alternative that the SDK does not support). ok is false when the parameter
+// has no dotted style.
+func dottedMap(s *base.Schema) (ir.Type, bool, error) {
+	schemas := []*base.Schema{s}
+	for _, branch := range s.OneOf {
+		bs, err := branch.BuildSchema()
+		if err != nil {
+			return nil, false, fmt.Errorf("oneOf branch: %w", err)
+		}
+		schemas = append(schemas, bs)
+	}
+
+	var elem ir.Type
+	for _, sc := range schemas {
+		style, ok := queryStyleOf(sc)
+		if !ok {
+			continue
+		}
+		if style != queryStyleDotted {
+			return nil, false, fmt.Errorf("x-exoscale-query-style %q not implemented", style)
+		}
+		if elem != nil {
+			return nil, false, errors.New("several dotted branches in oneOf")
+		}
+		var err error
+		if elem, err = dottedElement(sc); err != nil {
+			return nil, false, err
+		}
+	}
+
+	return elem, elem != nil, nil
+}
+
+// queryStyleOf returns the value of the x-exoscale-query-style extension of a schema.
+func queryStyleOf(s *base.Schema) (string, bool) {
+	if s.Extensions == nil {
+		return "", false
+	}
+	node, ok := s.Extensions.Get("x-exoscale-query-style")
+	if !ok || node == nil {
+		return "", false
+	}
+	return node.Value, true
+}
+
+// dottedElement returns the element type of a dotted schema:
+// an object with string additionalProperties.
+func dottedElement(s *base.Schema) (ir.Type, error) {
+	if s.AdditionalProperties == nil || !s.AdditionalProperties.IsA() {
+		return nil, errors.New("dotted style requires an object with string additionalProperties")
+	}
+	values := s.AdditionalProperties.A.Schema()
+	if values == nil {
+		return nil, errors.New("dotted style: additionalProperties has no schema")
+	}
+	typ, err := simpleType(values)
+	if err != nil {
+		return nil, err
+	}
+	if typ != ir.Named("string") {
+		return nil, fmt.Errorf("dotted style requires string values, got %s", typ)
+	}
+
+	return typ, nil
 }
 
 // parameters returns the method parameters of the path parameters.

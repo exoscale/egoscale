@@ -111,6 +111,10 @@ type QueryOpt struct {
 	ArgType Type
 	// Param is the query parameter name.
 	Param string
+	// Style is the query parameter serialization style, from the
+	// x-exoscale-query-style extension: "" for a single value, "dotted" for
+	// one <Param>.<key> query parameter per map entry.
+	Style string
 }
 
 // Findable is a Find method on a list response type,

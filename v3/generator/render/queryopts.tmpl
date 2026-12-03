@@ -2,7 +2,13 @@ type {{ .Type }} func(url.Values)
 {{ range .Funcs }}
 func {{ .Func }}({{ .Arg }} {{ .ArgType }}) {{ $.Type }} {
 	return func(q url.Values) {
+		{{ if eq .Style "dotted" -}}
+		for k, v := range {{ .Arg }} {
+			q.Add("{{ .Param }}." + k, v)
+		}
+		{{- else -}}
 		q.Add("{{ .Param }}", {{ formatQuery . }})
+		{{- end }}
 	}
 }
 {{ end -}}

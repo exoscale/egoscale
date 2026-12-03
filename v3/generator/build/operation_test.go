@@ -185,6 +185,122 @@ func TestOperationQueryOptsAndFindable(t *testing.T) {
 	}, findable)
 }
 
+func TestOperationDottedQueryOpts(t *testing.T) {
+	b := newTestBuilder(t, `openapi: 3.1.0
+info:
+  title: test
+  version: 1.0.0
+paths:
+  /foos:
+    get:
+      operationId: list-foos
+      parameters:
+        - name: labels
+          in: query
+          schema:
+            type: object
+            additionalProperties:
+              type: string
+            x-exoscale-query-style: dotted
+        - name: filters
+          in: query
+          schema:
+            oneOf:
+              - type: string
+              - type: object
+                additionalProperties:
+                  type: string
+                x-exoscale-query-style: dotted
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  foos:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/foo'
+components:
+  schemas:
+    foo:
+      type: object
+      properties:
+        name:
+          type: string
+`)
+	_, err := b.Schemas("v3")
+	require.NoError(t, err)
+	f, err := b.Operations("v3")
+	require.NoError(t, err)
+
+	require.Equal(t, ir.QueryOpts{
+		Type: "ListFoosOpt",
+		Funcs: []ir.QueryOpt{
+			{Func: "ListFoosWithLabels", Arg: "labels", ArgType: ir.Map{Elem: ir.Named("string")}, Param: "labels", Style: "dotted"},
+			{Func: "ListFoosWithFilters", Arg: "filters", ArgType: ir.Map{Elem: ir.Named("string")}, Param: "filters", Style: "dotted"},
+		},
+	}, decl(t, f, "ListFoosOpt"))
+	require.NotContains(t, declNames(f), "ListFoosLabels", "dotted params have no type declaration")
+}
+
+func TestOperationDottedQueryOptErrors(t *testing.T) {
+	specs := map[string]string{
+		"dotted without additionalProperties": `            type: object
+            properties:
+              key:
+                type: string
+            x-exoscale-query-style: dotted`,
+		"dotted with non-string values": `            type: object
+            additionalProperties:
+              type: integer
+            x-exoscale-query-style: dotted`,
+		"unknown query style": `            type: object
+            additionalProperties:
+              type: string
+            x-exoscale-query-style: csv`,
+		"several dotted branches in oneOf": `            oneOf:
+              - type: object
+                additionalProperties:
+                  type: string
+                x-exoscale-query-style: dotted
+              - type: object
+                additionalProperties:
+                  type: string
+                x-exoscale-query-style: dotted`,
+	}
+	for name, schema := range specs {
+		t.Run(name, func(t *testing.T) {
+			spec := `openapi: 3.1.0
+info:
+  title: test
+  version: 1.0.0
+paths:
+  /foos:
+    get:
+      operationId: list-foos
+      parameters:
+        - name: labels
+          in: query
+          schema:
+` + schema + `
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+`
+			b := newTestBuilder(t, spec)
+			_, err := b.Operations("v3")
+			require.Error(t, err)
+		})
+	}
+}
+
 func TestOperationArrayOfReferencesBody(t *testing.T) {
 	b := newTestBuilder(t, `openapi: 3.1.0
 info:

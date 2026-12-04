@@ -290,8 +290,21 @@ func (b *Builder) parameterSchemas(decls *[]ir.Decl, funcName string, op *v3.Ope
 
 		paramTypeName := funcName + b.names.Camel(p.Name)
 		simple := isSimple(s) && len(s.Enum) == 0
+		// Object query params use the OpenAPI deepObject style, sent as
+		// `param[<key>]=<value>` (the wire format blueprint nests back into a map).
+		style := p.Style
 
 		if p.In == "query" {
+			if style == "deepObject" {
+				// deepObject options are rendered as a range over the argument, which only
+				// compiles for maps: reject any other schema shape instead of emitting
+				// broken Go (a struct, an any oneOf/anyOf union, an array, a scalar...).
+				kind := kindOf(s)
+				if kind != kindMap {
+					return "", fmt.Errorf("query param %s: style deepObject requires a map schema (object with additionalProperties), got kind %q", p.Name, kind)
+				}
+			}
+
 			var typ ir.Type = ir.Named(paramTypeName)
 			if simple {
 				var err error
@@ -304,6 +317,7 @@ func (b *Builder) parameterSchemas(decls *[]ir.Decl, funcName string, op *v3.Ope
 				Arg:     b.names.LowerCamel(p.Name),
 				ArgType: typ,
 				Param:   p.Name,
+				Style:   style,
 			})
 		}
 
@@ -317,7 +331,7 @@ func (b *Builder) parameterSchemas(decls *[]ir.Decl, funcName string, op *v3.Ope
 		// TODO: To support array or object, add a .String() method to those types for marshalling like described here:
 		// https://swagger.io/docs/specification/describing-parameters/#path-parameters
 		// https://swagger.io/docs/specification/describing-parameters/#query-parameters
-		if len(s.Enum) == 0 {
+		if len(s.Enum) == 0 && style != "deepObject" {
 			slog.Warn(
 				"object/array as query/path params are not implemented",
 				slog.String("request", funcName),

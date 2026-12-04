@@ -98,11 +98,11 @@ func TestOperation(t *testing.T) {
 			},
 		},
 		ir.Operation{
-			Name:     "ListFoos",
-			Method:   "GET",
-			Path:     "/foo",
-			Return:   ir.Slice{Elem: ir.Named("Foo")},
-			SkipAuth: true,
+			Name:      "ListFoos",
+			Method:    "GET",
+			Path:      "/foo",
+			Return:    ir.Slice{Elem: ir.Named("Foo")},
+			Anonymous: true,
 		},
 		ir.Operation{
 			Name:   "DeleteFoo",
@@ -118,7 +118,9 @@ func TestOperation(t *testing.T) {
 
 	require.Contains(t, got, "func (c Client) ListFoos(ctx context.Context) ([]Foo, error) {")
 	require.Contains(t, got, "bodyresp := []Foo{}\n\tif err := prepareJSONResponse(response, &bodyresp)")
-	require.Equal(t, 2, strings.Count(got, "c.signRequest(request)"), "SkipAuth operation must not be signed")
+	require.Equal(t, 3, strings.Count(got, "c.signRequest(request)"), "every operation is signed")
+	require.Equal(t, 1, strings.Count(got, "c.doAnonymous(request)"), "only the anonymous operation retries unsigned")
+	require.Equal(t, 2, strings.Count(got, "c.do(request)"), "non-anonymous operations do not retry unsigned")
 
 	require.Contains(t, got, "func (c Client) DeleteFoo(ctx context.Context) error {")
 	require.Contains(t, got, "_ = response.Body.Close()\n\treturn nil\n}")

@@ -17,11 +17,6 @@ acronyms:
 ignored-schemas:
   - snapshot-export
 
-# Operations called without credentials: list-zones returns public data
-# and must not trigger IAM enforcement.
-skip-auth-operations:
-  - list-zones
-
 # Go type of referenced schemas, per Go type name (reference: Go type).
 # Every override must apply, generation fails otherwise.
 ref-overrides:

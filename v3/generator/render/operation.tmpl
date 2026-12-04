@@ -32,13 +32,15 @@ func (c Client) {{ .Name }}({{ .Params }}) {{ .Results }} {
 		return {{ .ErrReturn }}fmt.Errorf("{{ .Name }}: execute request editors: %w", err)
 	}
 
-	{{ if not .SkipAuth }}
 	if err := c.signRequest(request); err != nil {
 		return {{ .ErrReturn }}fmt.Errorf("{{ .Name }}: sign request: %w", err)
 	}
-	{{ end }}
 
+	{{ if .Anonymous -}}
+	response, err := c.doAnonymous(request)
+	{{- else -}}
 	response, err := c.do(request)
+	{{- end }}
 	if err != nil {
 		return {{ .ErrReturn }}fmt.Errorf("{{ .Name }}: http client do: %w", err)
 	}

@@ -1,7 +1,7 @@
 Changelog
 =========
 
-Unreleased
+3.1.68
 ----------
 - v3: permit to parse deepObjects maps to have maps in query strings
 

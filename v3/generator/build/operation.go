@@ -290,7 +290,9 @@ func (b *Builder) parameterSchemas(decls *[]ir.Decl, funcName string, op *v3.Ope
 
 		paramTypeName := funcName + b.names.Camel(p.Name)
 		simple := isSimple(s) && len(s.Enum) == 0
-		style := paramQueryStyle(p)
+		// Object query params use the OpenAPI deepObject style, sent as
+		// `param[<key>]=<value>` (the wire format blueprint nests back into a map).
+		style := p.Style
 
 		if p.In == "query" {
 			var typ ir.Type = ir.Named(paramTypeName)
@@ -319,7 +321,7 @@ func (b *Builder) parameterSchemas(decls *[]ir.Decl, funcName string, op *v3.Ope
 		// TODO: To support array or object, add a .String() method to those types for marshalling like described here:
 		// https://swagger.io/docs/specification/describing-parameters/#path-parameters
 		// https://swagger.io/docs/specification/describing-parameters/#query-parameters
-		if len(s.Enum) == 0 && style != "dotted" {
+		if len(s.Enum) == 0 && style != "deepObject" {
 			slog.Warn(
 				"object/array as query/path params are not implemented",
 				slog.String("request", funcName),
@@ -337,19 +339,6 @@ func (b *Builder) parameterSchemas(decls *[]ir.Decl, funcName string, op *v3.Ope
 	}
 
 	return queryOpts.Type, b.emit(decls, queryOpts, origin)
-}
-
-// paramQueryStyle returns the parameter's x-exoscale-query-style vendor
-// extension, e.g. "dotted" for object params sent as `param.<key>=<value>`
-// query parameters (the wire format blueprint nests back into a map).
-func paramQueryStyle(p *v3.Parameter) string {
-	if p.Extensions == nil {
-		return ""
-	}
-	if n := p.Extensions.GetOrZero("x-exoscale-query-style"); n != nil {
-		return n.Value
-	}
-	return ""
 }
 
 // parameters returns the method parameters of the path parameters.

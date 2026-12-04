@@ -2,9 +2,9 @@ type {{ .Type }} func(url.Values)
 {{ range .Funcs }}
 func {{ .Func }}({{ .Arg }} {{ .ArgType }}) {{ $.Type }} {
 	return func(q url.Values) {
-{{- if eq .Style "dotted" }}
+{{- if eq .Style "deepObject" }}
 		for k, v := range {{ .Arg }} {
-			q.Add("{{ .Param }}."+k, fmt.Sprint(v))
+			q.Add("{{ .Param }}["+k+"]", fmt.Sprint(v))
 		}
 {{- else }}
 		q.Add("{{ .Param }}", {{ formatQuery . }})

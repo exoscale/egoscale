@@ -111,8 +111,8 @@ type QueryOpt struct {
 	ArgType Type
 	// Param is the query parameter name.
 	Param string
-	// Style is the parameter's x-exoscale-query-style vendor extension value,
-	// e.g. "dotted" for object params serialized as param.<key>=<value>.
+	// Style is the parameter's OpenAPI style, e.g. "deepObject" for object
+	// params serialized as param[<key>]=<value>.
 	Style string
 }
 

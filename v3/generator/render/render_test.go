@@ -1,6 +1,11 @@
 package render
 
 import (
+	"go/ast"
+	"go/importer"
+	"go/parser"
+	"go/token"
+	"go/types"
 	"strings"
 	"testing"
 
@@ -48,6 +53,33 @@ func TestQueryOpts(t *testing.T) {
 	require.Contains(t, got, `q.Add("limit", fmt.Sprint(limit))`)
 	require.Contains(t, got, "for k, v := range labels {")
 	require.Contains(t, got, `q.Add("labels["+k+"]", fmt.Sprint(v))`)
+}
+
+// TestQueryOptsDeepObjectCompiles renders the deepObject helper for a map option
+// and type-checks the generated source: the range emitted by queryopts.tmpl only
+// compiles when the argument is a map type.
+func TestQueryOptsDeepObjectCompiles(t *testing.T) {
+	src, err := Source(ir.File{
+		Package: "v3",
+		Imports: []string{"fmt", "net/url"},
+		Decls: []ir.Decl{
+			ir.TypeDef{Doc: "// Labels", Name: "ListZonesLabels", Type: ir.Map{Elem: ir.Named("string")}},
+			ir.QueryOpts{
+				Type: "ListZonesOpt",
+				Funcs: []ir.QueryOpt{
+					{Func: "ListZonesWithLabels", Arg: "labels", ArgType: ir.Named("ListZonesLabels"), Param: "labels", Style: "deepObject"},
+				},
+			},
+		},
+	})
+	require.NoError(t, err)
+
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "operations.go", src, parser.SkipObjectResolution)
+	require.NoError(t, err)
+	conf := types.Config{Importer: importer.Default()}
+	_, err = conf.Check("v3", fset, []*ast.File{f}, nil)
+	require.NoError(t, err, "generated query options helper must compile:\n%s", src)
 }
 
 func TestOperation(t *testing.T) {

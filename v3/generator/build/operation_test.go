@@ -1,6 +1,7 @@
 package build
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -191,6 +192,82 @@ func TestOperationQueryOptsAndFindable(t *testing.T) {
 		Param:     "name",
 		Fields:    []string{"Name"},
 	}, findable)
+}
+
+// deepObjectSpec returns a spec with one deepObject query param "filter"
+// holding the given schema, plus a "labels" map component schema to reference.
+func deepObjectSpec(paramSchema string) string {
+	pad := strings.Repeat(" ", 12)
+	indented := pad + strings.ReplaceAll(strings.TrimRight(paramSchema, "\n"), "\n", "\n"+pad)
+	return `openapi: 3.1.0
+info:
+  title: test
+  version: 1.0.0
+paths:
+  /foos:
+    get:
+      operationId: list-foos
+      parameters:
+        - name: filter
+          in: query
+          style: deepObject
+          schema:
+` + indented + `
+      responses:
+        "204":
+          description: No Content
+components:
+  schemas:
+    labels:
+      type: object
+      additionalProperties:
+        type: string
+`
+}
+
+func TestOperationDeepObjectQueryParamRequiresMapSchema(t *testing.T) {
+	wantOpt := ir.QueryOpts{
+		Type: "ListFoosOpt",
+		Funcs: []ir.QueryOpt{
+			{Func: "ListFoosWithFilter", Arg: "filter", ArgType: ir.Named("ListFoosFilter"), Param: "filter", Style: "deepObject"},
+		},
+	}
+
+	t.Run("map schema is accepted", func(t *testing.T) {
+		b := newTestBuilder(t, deepObjectSpec(`type: object
+additionalProperties:
+  type: string`))
+		f, err := b.Operations("v3")
+		require.NoError(t, err)
+		require.Equal(t, wantOpt, decl(t, f, "ListFoosOpt"))
+	})
+
+	t.Run("referenced map schema is accepted", func(t *testing.T) {
+		b := newTestBuilder(t, deepObjectSpec(`$ref: '#/components/schemas/labels'`))
+		f, err := b.Operations("v3")
+		require.NoError(t, err)
+		require.Equal(t, wantOpt, decl(t, f, "ListFoosOpt"))
+	})
+
+	// Each of these shapes generates a non-map Go type, over which the
+	// deepObject range of the queryopts template would not compile.
+	for _, tc := range []struct {
+		name   string
+		schema string
+		kind   string
+	}{
+		{"object with named properties generates a struct", "type: object\nproperties:\n  name:\n    type: string", "object"},
+		{"oneOf union generates any", "oneOf:\n  - type: string\n  - type: object\n    additionalProperties:\n      type: string", ""},
+		{"array", "type: array\nitems:\n  type: string", "array"},
+		{"scalar", "type: string", "string"},
+		{"enum", "type: string\nenum: [a, b]", "string"},
+	} {
+		t.Run("rejects "+tc.name, func(t *testing.T) {
+			b := newTestBuilder(t, deepObjectSpec(tc.schema))
+			_, err := b.Operations("v3")
+			require.ErrorContains(t, err, `query param filter: style deepObject requires a map schema (object with additionalProperties), got kind "`+tc.kind+`"`)
+		})
+	}
 }
 
 func TestOperationArrayOfReferencesBody(t *testing.T) {

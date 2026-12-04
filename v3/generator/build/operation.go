@@ -295,6 +295,16 @@ func (b *Builder) parameterSchemas(decls *[]ir.Decl, funcName string, op *v3.Ope
 		style := p.Style
 
 		if p.In == "query" {
+			if style == "deepObject" {
+				// deepObject options are rendered as a range over the argument, which only
+				// compiles for maps: reject any other schema shape instead of emitting
+				// broken Go (a struct, an any oneOf/anyOf union, an array, a scalar...).
+				kind := kindOf(s)
+				if kind != kindMap {
+					return "", fmt.Errorf("query param %s: style deepObject requires a map schema (object with additionalProperties), got kind %q", p.Name, kind)
+				}
+			}
+
 			var typ ir.Type = ir.Named(paramTypeName)
 			if simple {
 				var err error

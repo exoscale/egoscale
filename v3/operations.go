@@ -1107,6 +1107,7 @@ func (l ListAPIKeysResponse) FindIAMAPIKey(nameOrKey string) (IAMAPIKey, error) 
 	return IAMAPIKey{}, fmt.Errorf("%q not found in ListAPIKeysResponse: %w", nameOrKey, ErrNotFound)
 }
 
+// List API keys
 func (c Client) ListAPIKeys(ctx context.Context) (*ListAPIKeysResponse, error) {
 	path := "/api-key"
 
@@ -1149,6 +1150,7 @@ type CreateAPIKeyRequest struct {
 	RoleID UUID `json:"role-id" validate:"required"`
 }
 
+// Create a new API key
 func (c Client) CreateAPIKey(ctx context.Context, req CreateAPIKeyRequest) (*IAMAPIKeyCreated, error) {
 	path := "/api-key"
 
@@ -1191,6 +1193,7 @@ func (c Client) CreateAPIKey(ctx context.Context, req CreateAPIKeyRequest) (*IAM
 	return bodyresp, nil
 }
 
+// Delete an API key
 func (c Client) DeleteAPIKey(ctx context.Context, id string) (*Operation, error) {
 	path := fmt.Sprintf("/api-key/%v", id)
 
@@ -1226,6 +1229,7 @@ func (c Client) DeleteAPIKey(ctx context.Context, id string) (*Operation, error)
 	return bodyresp, nil
 }
 
+// Get API key
 func (c Client) GetAPIKey(ctx context.Context, id string) (*IAMAPIKey, error) {
 	path := fmt.Sprintf("/api-key/%v", id)
 
@@ -1954,6 +1958,7 @@ func (c Client) GetDBAASCACertificate(ctx context.Context) (*GetDBAASCACertifica
 	return bodyresp, nil
 }
 
+// Delete a ClickHouse service
 func (c Client) DeleteDBAASServiceClickhouse(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-clickhouse/%v", name)
 
@@ -1989,6 +1994,7 @@ func (c Client) DeleteDBAASServiceClickhouse(ctx context.Context, name string) (
 	return bodyresp, nil
 }
 
+// Get a DBaaS ClickHouse service
 func (c Client) GetDBAASServiceClickhouse(ctx context.Context, name string) (*DBAASServiceClickhouse, error) {
 	path := fmt.Sprintf("/dbaas-clickhouse/%v", name)
 
@@ -2063,6 +2069,7 @@ type CreateDBAASServiceClickhouseRequest struct {
 	Version string `json:"version,omitempty" validate:"omitempty,gte=1"`
 }
 
+// Create a DBaaS ClickHouse service
 func (c Client) CreateDBAASServiceClickhouse(ctx context.Context, name string, req CreateDBAASServiceClickhouseRequest) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-clickhouse/%v", name)
 
@@ -2141,6 +2148,7 @@ type UpdateDBAASServiceClickhouseRequest struct {
 	Version string `json:"version,omitempty" validate:"omitempty,gte=1"`
 }
 
+// Update a DBaaS ClickHouse service
 func (c Client) UpdateDBAASServiceClickhouse(ctx context.Context, name string, req UpdateDBAASServiceClickhouseRequest) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-clickhouse/%v", name)
 
@@ -2183,6 +2191,7 @@ func (c Client) UpdateDBAASServiceClickhouse(ctx context.Context, name string, r
 	return bodyresp, nil
 }
 
+// Initiate ClickHouse maintenance update
 func (c Client) StartDBAASClickhouseMaintenance(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-clickhouse/%v/maintenance/start", name)
 
@@ -2218,6 +2227,7 @@ func (c Client) StartDBAASClickhouseMaintenance(ctx context.Context, name string
 	return bodyresp, nil
 }
 
+// Get DBaaS ClickHouse ACL configuration
 func (c Client) GetDBAASClickhouseAclConfig(ctx context.Context, serviceName string) (*DBAASClickhouseAclConfig, error) {
 	path := fmt.Sprintf("/dbaas-clickhouse/%v/acl-config", serviceName)
 
@@ -2253,6 +2263,7 @@ func (c Client) GetDBAASClickhouseAclConfig(ctx context.Context, serviceName str
 	return bodyresp, nil
 }
 
+// List DBaaS ClickHouse roles
 func (c Client) ListDBAASClickhouseRoles(ctx context.Context, serviceName string) (*DBAASClickhouseRoles, error) {
 	path := fmt.Sprintf("/dbaas-clickhouse/%v/role", serviceName)
 
@@ -2288,6 +2299,7 @@ func (c Client) ListDBAASClickhouseRoles(ctx context.Context, serviceName string
 	return bodyresp, nil
 }
 
+// Delete a DBaaS ClickHouse role
 func (c Client) DeleteDBAASClickhouseRole(ctx context.Context, serviceName string, roleUuid UUID) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-clickhouse/%v/role/%v", serviceName, roleUuid)
 
@@ -2323,6 +2335,7 @@ func (c Client) DeleteDBAASClickhouseRole(ctx context.Context, serviceName strin
 	return bodyresp, nil
 }
 
+// List DBaaS ClickHouse users
 func (c Client) ListDBAASClickhouseUsers(ctx context.Context, serviceName string) (*DBAASClickhouseUsers, error) {
 	path := fmt.Sprintf("/dbaas-clickhouse/%v/user", serviceName)
 
@@ -2365,6 +2378,7 @@ type CreateDBAASClickhouseUserRequest struct {
 	Username DBAASUserUsername              `json:"username" validate:"required,gte=1,lte=64"`
 }
 
+// Create a DBaaS ClickHouse user
 func (c Client) CreateDBAASClickhouseUser(ctx context.Context, serviceName string, req CreateDBAASClickhouseUserRequest) (*DBAASUserClickhouseSecrets, error) {
 	path := fmt.Sprintf("/dbaas-clickhouse/%v/user", serviceName)
 
@@ -2407,6 +2421,7 @@ func (c Client) CreateDBAASClickhouseUser(ctx context.Context, serviceName strin
 	return bodyresp, nil
 }
 
+// Delete a DBaaS ClickHouse user
 func (c Client) DeleteDBAASClickhouseUser(ctx context.Context, serviceName string, userUuid UUID) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-clickhouse/%v/user/%v", serviceName, userUuid)
 
@@ -2446,6 +2461,7 @@ type ResetDBAASClickhouseUserPasswordRequest struct {
 	Password DBAASUserPassword `json:"password,omitempty" validate:"omitempty,gte=8,lte=256"`
 }
 
+// Reset the credentials of a DBaaS ClickHouse user
 func (c Client) ResetDBAASClickhouseUserPassword(ctx context.Context, serviceName string, username string, req ResetDBAASClickhouseUserPasswordRequest) (*DBAASUserClickhouseSecrets, error) {
 	path := fmt.Sprintf("/dbaas-clickhouse/%v/user/%v/password/reset", serviceName, username)
 
@@ -2488,6 +2504,7 @@ func (c Client) ResetDBAASClickhouseUserPassword(ctx context.Context, serviceNam
 	return bodyresp, nil
 }
 
+// Reveal the secrets of a DBaaS ClickHouse user
 func (c Client) RevealDBAASClickhouseUserPassword(ctx context.Context, serviceName string, username string) (*DBAASUserClickhouseSecrets, error) {
 	path := fmt.Sprintf("/dbaas-clickhouse/%v/user/%v/password/reveal", serviceName, username)
 
@@ -3678,6 +3695,7 @@ func (c Client) ListDBAASExternalIntegrations(ctx context.Context, serviceName s
 	return bodyresp, nil
 }
 
+// Delete a Grafana service
 func (c Client) DeleteDBAASServiceGrafana(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-grafana/%v", name)
 
@@ -3713,6 +3731,7 @@ func (c Client) DeleteDBAASServiceGrafana(ctx context.Context, name string) (*Op
 	return bodyresp, nil
 }
 
+// Get a DBaaS Grafana service
 func (c Client) GetDBAASServiceGrafana(ctx context.Context, name string) (*DBAASServiceGrafana, error) {
 	path := fmt.Sprintf("/dbaas-grafana/%v", name)
 
@@ -3860,6 +3879,7 @@ type UpdateDBAASServiceGrafanaRequest struct {
 	TerminationProtection *bool `json:"termination-protection,omitempty"`
 }
 
+// Update a DBaaS Grafana service
 func (c Client) UpdateDBAASServiceGrafana(ctx context.Context, name string, req UpdateDBAASServiceGrafanaRequest) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-grafana/%v", name)
 
@@ -3902,6 +3922,7 @@ func (c Client) UpdateDBAASServiceGrafana(ctx context.Context, name string, req 
 	return bodyresp, nil
 }
 
+// Initiate Grafana maintenance update
 func (c Client) StartDBAASGrafanaMaintenance(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-grafana/%v/maintenance/start", name)
 
@@ -3984,6 +4005,7 @@ func (c Client) ResetDBAASGrafanaUserPassword(ctx context.Context, serviceName s
 	return bodyresp, nil
 }
 
+// Reveal the secrets of a DBaaS Grafana user
 func (c Client) RevealDBAASGrafanaUserPassword(ctx context.Context, serviceName string, username string) (*DBAASUserGrafanaSecrets, error) {
 	path := fmt.Sprintf("/dbaas-grafana/%v/user/%v/password/reveal", serviceName, username)
 
@@ -4279,6 +4301,7 @@ func (c Client) UpdateDBAASIntegration(ctx context.Context, id UUID, req UpdateD
 	return bodyresp, nil
 }
 
+// Delete a Kafka service
 func (c Client) DeleteDBAASServiceKafka(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-kafka/%v", name)
 
@@ -4314,6 +4337,7 @@ func (c Client) DeleteDBAASServiceKafka(ctx context.Context, name string) (*Oper
 	return bodyresp, nil
 }
 
+// Get a DBaaS Kafka service
 func (c Client) GetDBAASServiceKafka(ctx context.Context, name string) (*DBAASServiceKafka, error) {
 	path := fmt.Sprintf("/dbaas-kafka/%v", name)
 
@@ -4551,6 +4575,7 @@ func (c Client) UpdateDBAASServiceKafka(ctx context.Context, name string, req Up
 	return bodyresp, nil
 }
 
+// Get DBaaS kafka ACL configuration
 func (c Client) GetDBAASKafkaAclConfig(ctx context.Context, name string) (*DBAASKafkaAcls, error) {
 	path := fmt.Sprintf("/dbaas-kafka/%v/acl-config", name)
 
@@ -4586,6 +4611,7 @@ func (c Client) GetDBAASKafkaAclConfig(ctx context.Context, name string) (*DBAAS
 	return bodyresp, nil
 }
 
+// Initiate Kafka maintenance update
 func (c Client) StartDBAASKafkaMaintenance(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-kafka/%v/maintenance/start", name)
 
@@ -4621,6 +4647,7 @@ func (c Client) StartDBAASKafkaMaintenance(ctx context.Context, name string) (*O
 	return bodyresp, nil
 }
 
+// Add a Kafka Schema Registry ACL entry
 func (c Client) CreateDBAASKafkaSchemaRegistryAclConfig(ctx context.Context, name string, req DBAASKafkaSchemaRegistryAclEntry) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-kafka/%v/schema-registry/acl-config", name)
 
@@ -4663,6 +4690,7 @@ func (c Client) CreateDBAASKafkaSchemaRegistryAclConfig(ctx context.Context, nam
 	return bodyresp, nil
 }
 
+// Delete a Kafka ACL entry
 func (c Client) DeleteDBAASKafkaSchemaRegistryAclConfig(ctx context.Context, name string, aclID string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-kafka/%v/schema-registry/acl-config/%v", name, aclID)
 
@@ -4698,6 +4726,7 @@ func (c Client) DeleteDBAASKafkaSchemaRegistryAclConfig(ctx context.Context, nam
 	return bodyresp, nil
 }
 
+// Add a Kafka topic ACL entry
 func (c Client) CreateDBAASKafkaTopicAclConfig(ctx context.Context, name string, req DBAASKafkaTopicAclEntry) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-kafka/%v/topic/acl-config", name)
 
@@ -4740,6 +4769,7 @@ func (c Client) CreateDBAASKafkaTopicAclConfig(ctx context.Context, name string,
 	return bodyresp, nil
 }
 
+// Delete a Kafka ACL entry
 func (c Client) DeleteDBAASKafkaTopicAclConfig(ctx context.Context, name string, aclID string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-kafka/%v/topic/acl-config/%v", name, aclID)
 
@@ -4775,6 +4805,7 @@ func (c Client) DeleteDBAASKafkaTopicAclConfig(ctx context.Context, name string,
 	return bodyresp, nil
 }
 
+// Reveal the secrets for DBaaS Kafka Connect
 func (c Client) RevealDBAASKafkaConnectPassword(ctx context.Context, serviceName string) (*DBAASUserKafkaConnectSecrets, error) {
 	path := fmt.Sprintf("/dbaas-kafka/%v/connect/password/reveal", serviceName)
 
@@ -4814,6 +4845,7 @@ type CreateDBAASKafkaUserRequest struct {
 	Username DBAASUserUsername `json:"username" validate:"required,gte=1,lte=64"`
 }
 
+// Create a DBaaS Kafka user
 func (c Client) CreateDBAASKafkaUser(ctx context.Context, serviceName string, req CreateDBAASKafkaUserRequest) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-kafka/%v/user", serviceName)
 
@@ -4856,6 +4888,7 @@ func (c Client) CreateDBAASKafkaUser(ctx context.Context, serviceName string, re
 	return bodyresp, nil
 }
 
+// Delete a DBaaS kafka user
 func (c Client) DeleteDBAASKafkaUser(ctx context.Context, serviceName string, username string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-kafka/%v/user/%v", serviceName, username)
 
@@ -4938,6 +4971,7 @@ func (c Client) ResetDBAASKafkaUserPassword(ctx context.Context, serviceName str
 	return bodyresp, nil
 }
 
+// Reveal the secrets of a DBaaS Kafka user
 func (c Client) RevealDBAASKafkaUserPassword(ctx context.Context, serviceName string, username string) (*DBAASUserKafkaSecrets, error) {
 	path := fmt.Sprintf("/dbaas-kafka/%v/user/%v/password/reveal", serviceName, username)
 
@@ -5009,6 +5043,7 @@ func (c Client) GetDBAASMigrationStatus(ctx context.Context, name string) (*DBAA
 	return bodyresp, nil
 }
 
+// Delete a MySQL service
 func (c Client) DeleteDBAASServiceMysql(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-mysql/%v", name)
 
@@ -5323,6 +5358,7 @@ func (c Client) UpdateDBAASServiceMysql(ctx context.Context, name string, req Up
 	return bodyresp, nil
 }
 
+// Temporarily enable writes for MySQL services in read-only mode due to filled up storage
 func (c Client) EnableDBAASMysqlWrites(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-mysql/%v/enable/writes", name)
 
@@ -5358,6 +5394,7 @@ func (c Client) EnableDBAASMysqlWrites(ctx context.Context, name string) (*Opera
 	return bodyresp, nil
 }
 
+// Initiate MySQL maintenance update
 func (c Client) StartDBAASMysqlMaintenance(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-mysql/%v/maintenance/start", name)
 
@@ -5393,6 +5430,7 @@ func (c Client) StartDBAASMysqlMaintenance(ctx context.Context, name string) (*O
 	return bodyresp, nil
 }
 
+// Stop a DBaaS MySQL migration
 func (c Client) StopDBAASMysqlMigration(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-mysql/%v/migration/stop", name)
 
@@ -5432,6 +5470,7 @@ type CreateDBAASMysqlDatabaseRequest struct {
 	DatabaseName DBAASDatabaseName `json:"database-name" validate:"required,gte=1,lte=40"`
 }
 
+// Create a DBaaS MySQL database
 func (c Client) CreateDBAASMysqlDatabase(ctx context.Context, serviceName string, req CreateDBAASMysqlDatabaseRequest) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-mysql/%v/database", serviceName)
 
@@ -5474,6 +5513,7 @@ func (c Client) CreateDBAASMysqlDatabase(ctx context.Context, serviceName string
 	return bodyresp, nil
 }
 
+// Delete a DBaaS MySQL database
 func (c Client) DeleteDBAASMysqlDatabase(ctx context.Context, serviceName string, databaseName string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-mysql/%v/database/%v", serviceName, databaseName)
 
@@ -5562,6 +5602,7 @@ type CreateDBAASMysqlUserRequest struct {
 	Username       DBAASUserUsername             `json:"username" validate:"required,gte=1,lte=64"`
 }
 
+// Create a DBaaS MySQL user
 func (c Client) CreateDBAASMysqlUser(ctx context.Context, serviceName string, req CreateDBAASMysqlUserRequest) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-mysql/%v/user", serviceName)
 
@@ -5604,6 +5645,7 @@ func (c Client) CreateDBAASMysqlUser(ctx context.Context, serviceName string, re
 	return bodyresp, nil
 }
 
+// Delete a DBaaS MySQL user
 func (c Client) DeleteDBAASMysqlUser(ctx context.Context, serviceName string, username string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-mysql/%v/user/%v", serviceName, username)
 
@@ -5687,6 +5729,7 @@ func (c Client) ResetDBAASMysqlUserPassword(ctx context.Context, serviceName str
 	return bodyresp, nil
 }
 
+// Reveal the secrets of a DBaaS MySQL user
 func (c Client) RevealDBAASMysqlUserPassword(ctx context.Context, serviceName string, username string) (*DBAASUserMysqlSecrets, error) {
 	path := fmt.Sprintf("/dbaas-mysql/%v/user/%v/password/reveal", serviceName, username)
 
@@ -5722,6 +5765,7 @@ func (c Client) RevealDBAASMysqlUserPassword(ctx context.Context, serviceName st
 	return bodyresp, nil
 }
 
+// Delete an OpenSearch service
 func (c Client) DeleteDBAASServiceOpensearch(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-opensearch/%v", name)
 
@@ -6046,6 +6090,7 @@ func (c Client) UpdateDBAASServiceOpensearch(ctx context.Context, name string, r
 	return bodyresp, nil
 }
 
+// Get DBaaS OpenSearch ACL configuration
 func (c Client) GetDBAASOpensearchAclConfig(ctx context.Context, name string) (*DBAASOpensearchAclConfig, error) {
 	path := fmt.Sprintf("/dbaas-opensearch/%v/acl-config", name)
 
@@ -6081,6 +6126,7 @@ func (c Client) GetDBAASOpensearchAclConfig(ctx context.Context, name string) (*
 	return bodyresp, nil
 }
 
+// Create a DBaaS OpenSearch ACL configuration
 func (c Client) UpdateDBAASOpensearchAclConfig(ctx context.Context, name string, req DBAASOpensearchAclConfig) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-opensearch/%v/acl-config", name)
 
@@ -6123,6 +6169,7 @@ func (c Client) UpdateDBAASOpensearchAclConfig(ctx context.Context, name string,
 	return bodyresp, nil
 }
 
+// Initiate OpenSearch maintenance update
 func (c Client) StartDBAASOpensearchMaintenance(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-opensearch/%v/maintenance/start", name)
 
@@ -6162,6 +6209,7 @@ type CreateDBAASOpensearchUserRequest struct {
 	Username DBAASUserUsername `json:"username" validate:"required,gte=1,lte=64"`
 }
 
+// Create a DBaaS OpenSearch user
 func (c Client) CreateDBAASOpensearchUser(ctx context.Context, serviceName string, req CreateDBAASOpensearchUserRequest) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-opensearch/%v/user", serviceName)
 
@@ -6204,6 +6252,7 @@ func (c Client) CreateDBAASOpensearchUser(ctx context.Context, serviceName strin
 	return bodyresp, nil
 }
 
+// Delete a DBaaS OpenSearch user
 func (c Client) DeleteDBAASOpensearchUser(ctx context.Context, serviceName string, username string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-opensearch/%v/user/%v", serviceName, username)
 
@@ -6286,6 +6335,7 @@ func (c Client) ResetDBAASOpensearchUserPassword(ctx context.Context, serviceNam
 	return bodyresp, nil
 }
 
+// Reveal the secrets of a DBaaS OpenSearch user
 func (c Client) RevealDBAASOpensearchUserPassword(ctx context.Context, serviceName string, username string) (*DBAASUserOpensearchSecrets, error) {
 	path := fmt.Sprintf("/dbaas-opensearch/%v/user/%v/password/reveal", serviceName, username)
 
@@ -6321,6 +6371,7 @@ func (c Client) RevealDBAASOpensearchUserPassword(ctx context.Context, serviceNa
 	return bodyresp, nil
 }
 
+// Delete a Postgres service
 func (c Client) DeleteDBAASServicePG(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-postgres/%v", name)
 
@@ -6494,6 +6545,7 @@ type CreateDBAASServicePGRequest struct {
 	WorkMem int64 `json:"work-mem,omitempty" validate:"omitempty,gte=1,lte=1024"`
 }
 
+// Create a DBaaS PostgreSQL service
 func (c Client) CreateDBAASServicePG(ctx context.Context, name string, req CreateDBAASServicePGRequest) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-postgres/%v", name)
 
@@ -6658,6 +6710,7 @@ func (c Client) UpdateDBAASServicePG(ctx context.Context, name string, req Updat
 	return bodyresp, nil
 }
 
+// Initiate PostgreSQL maintenance update
 func (c Client) StartDBAASPGMaintenance(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-postgres/%v/maintenance/start", name)
 
@@ -6693,6 +6746,7 @@ func (c Client) StartDBAASPGMaintenance(ctx context.Context, name string) (*Oper
 	return bodyresp, nil
 }
 
+// Stop a DBaaS PostgreSQL migration
 func (c Client) StopDBAASPGMigration(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-postgres/%v/migration/stop", name)
 
@@ -6873,6 +6927,7 @@ type CreateDBAASPGDatabaseRequest struct {
 	LCCtype string `json:"lc-ctype,omitempty" validate:"omitempty,lte=128"`
 }
 
+// Create a DBaaS Postgres database
 func (c Client) CreateDBAASPGDatabase(ctx context.Context, serviceName string, req CreateDBAASPGDatabaseRequest) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-postgres/%v/database", serviceName)
 
@@ -6915,6 +6970,7 @@ func (c Client) CreateDBAASPGDatabase(ctx context.Context, serviceName string, r
 	return bodyresp, nil
 }
 
+// Delete a DBaaS Postgres database
 func (c Client) DeleteDBAASPGDatabase(ctx context.Context, serviceName string, databaseName string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-postgres/%v/database/%v", serviceName, databaseName)
 
@@ -6955,6 +7011,7 @@ type CreateDBAASPostgresUserRequest struct {
 	Username         DBAASUserUsername `json:"username" validate:"required,gte=1,lte=64"`
 }
 
+// Create a DBaaS Postgres user
 func (c Client) CreateDBAASPostgresUser(ctx context.Context, serviceName string, req CreateDBAASPostgresUserRequest) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-postgres/%v/user", serviceName)
 
@@ -6997,6 +7054,7 @@ func (c Client) CreateDBAASPostgresUser(ctx context.Context, serviceName string,
 	return bodyresp, nil
 }
 
+// Delete a DBaaS Postgres user
 func (c Client) DeleteDBAASPostgresUser(ctx context.Context, serviceName string, username string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-postgres/%v/user/%v", serviceName, username)
 
@@ -7036,6 +7094,7 @@ type UpdateDBAASPostgresAllowReplicationRequest struct {
 	AllowReplication *bool `json:"allow-replication,omitempty"`
 }
 
+// Update access control for one service user
 func (c Client) UpdateDBAASPostgresAllowReplication(ctx context.Context, serviceName string, username string, req UpdateDBAASPostgresAllowReplicationRequest) (*DBAASPostgresUsers, error) {
 	path := fmt.Sprintf("/dbaas-postgres/%v/user/%v/allow-replication", serviceName, username)
 
@@ -7125,6 +7184,7 @@ func (c Client) ResetDBAASPostgresUserPassword(ctx context.Context, serviceName 
 	return bodyresp, nil
 }
 
+// Reveal the secrets of a DBaaS Postgres user
 func (c Client) RevealDBAASPostgresUserPassword(ctx context.Context, serviceName string, username string) (*DBAASUserPostgresSecrets, error) {
 	path := fmt.Sprintf("/dbaas-postgres/%v/user/%v/password/reveal", serviceName, username)
 
@@ -7527,6 +7587,7 @@ type GetDBAASSettingsClickhouseResponse struct {
 	Settings *GetDBAASSettingsClickhouseResponseSettings `json:"settings,omitempty"`
 }
 
+// [BETA] Get DBaaS ClickHouse settings
 func (c Client) GetDBAASSettingsClickhouse(ctx context.Context) (*GetDBAASSettingsClickhouseResponse, error) {
 	path := "/dbaas-settings-clickhouse"
 
@@ -8080,6 +8141,7 @@ func (c Client) GetDBAASTask(ctx context.Context, service string, id UUID) (*DBA
 	return bodyresp, nil
 }
 
+// Delete a Thanos service
 func (c Client) DeleteDBAASServiceThanos(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-thanos/%v", name)
 
@@ -8305,6 +8367,7 @@ func (c Client) UpdateDBAASServiceThanos(ctx context.Context, name string, req U
 	return bodyresp, nil
 }
 
+// Initiate Thanos maintenance update
 func (c Client) StartDBAASThanosMaintenance(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-thanos/%v/maintenance/start", name)
 
@@ -8340,6 +8403,7 @@ func (c Client) StartDBAASThanosMaintenance(ctx context.Context, name string) (*
 	return bodyresp, nil
 }
 
+// Reveal the secrets of a DBaaS Thanos user
 func (c Client) RevealDBAASThanosUserPassword(ctx context.Context, serviceName string, username string) (*DBAASUserThanosSecrets, error) {
 	path := fmt.Sprintf("/dbaas-thanos/%v/user/%v/password/reveal", serviceName, username)
 
@@ -8375,6 +8439,7 @@ func (c Client) RevealDBAASThanosUserPassword(ctx context.Context, serviceName s
 	return bodyresp, nil
 }
 
+// Delete a Valkey service
 func (c Client) DeleteDBAASServiceValkey(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-valkey/%v", name)
 
@@ -8649,6 +8714,7 @@ func (c Client) UpdateDBAASServiceValkey(ctx context.Context, name string, req U
 	return bodyresp, nil
 }
 
+// Initiate Valkey maintenance update
 func (c Client) StartDBAASValkeyMaintenance(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-valkey/%v/maintenance/start", name)
 
@@ -8684,6 +8750,7 @@ func (c Client) StartDBAASValkeyMaintenance(ctx context.Context, name string) (*
 	return bodyresp, nil
 }
 
+// Stop a DBaaS Valkey migration
 func (c Client) StopDBAASValkeyMigration(ctx context.Context, name string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-valkey/%v/migration/stop", name)
 
@@ -8719,6 +8786,7 @@ func (c Client) StopDBAASValkeyMigration(ctx context.Context, name string) (*Ope
 	return bodyresp, nil
 }
 
+// List DBaaS Valkey users with ACL configuration
 func (c Client) ListDBAASValkeyUsers(ctx context.Context, serviceName string) (*DBAASValkeyUsers, error) {
 	path := fmt.Sprintf("/dbaas-valkey/%v/user", serviceName)
 
@@ -8759,6 +8827,7 @@ type CreateDBAASValkeyUserRequest struct {
 	Username      DBAASUserUsername             `json:"username" validate:"required,gte=1,lte=64"`
 }
 
+// Create a DBaaS Valkey user
 func (c Client) CreateDBAASValkeyUser(ctx context.Context, serviceName string, req CreateDBAASValkeyUserRequest) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-valkey/%v/user", serviceName)
 
@@ -8801,6 +8870,7 @@ func (c Client) CreateDBAASValkeyUser(ctx context.Context, serviceName string, r
 	return bodyresp, nil
 }
 
+// Delete a DBaaS Valkey user
 func (c Client) DeleteDBAASValkeyUser(ctx context.Context, serviceName string, username string) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-valkey/%v/user/%v", serviceName, username)
 
@@ -8840,6 +8910,7 @@ type UpdateDBAASValkeyUserAccessControlRequest struct {
 	AccessControl *DBAASValkeyUserAccessControl `json:"access-control,omitempty"`
 }
 
+// Update access control for one DBaaS Valkey service user
 func (c Client) UpdateDBAASValkeyUserAccessControl(ctx context.Context, serviceName string, username string, req UpdateDBAASValkeyUserAccessControlRequest) (*Operation, error) {
 	path := fmt.Sprintf("/dbaas-valkey/%v/user/%v", serviceName, username)
 
@@ -8929,6 +9000,7 @@ func (c Client) ResetDBAASValkeyUserPassword(ctx context.Context, serviceName st
 	return bodyresp, nil
 }
 
+// Reveal the secrets of a DBaaS Valkey user
 func (c Client) RevealDBAASValkeyUserPassword(ctx context.Context, serviceName string, username string) (*DBAASUserValkeySecrets, error) {
 	path := fmt.Sprintf("/dbaas-valkey/%v/user/%v/password/reveal", serviceName, username)
 
@@ -17676,6 +17748,7 @@ func (l ListUsersResponse) FindUser(id string) (User, error) {
 	return User{}, fmt.Errorf("%q not found in ListUsersResponse: %w", id, ErrNotFound)
 }
 
+// List Users
 func (c Client) ListUsers(ctx context.Context) (*ListUsersResponse, error) {
 	path := "/user"
 
@@ -17718,6 +17791,7 @@ type CreateUserRequest struct {
 	Role *IAMRole `json:"role,omitempty"`
 }
 
+// Create a User
 func (c Client) CreateUser(ctx context.Context, req CreateUserRequest) (*Operation, error) {
 	path := "/user"
 
@@ -17760,6 +17834,7 @@ func (c Client) CreateUser(ctx context.Context, req CreateUserRequest) (*Operati
 	return bodyresp, nil
 }
 
+// Delete User
 func (c Client) DeleteUser(ctx context.Context, id UUID) (*Operation, error) {
 	path := fmt.Sprintf("/user/%v", id)
 
@@ -17800,6 +17875,7 @@ type UpdateUserRoleRequest struct {
 	Role *IAMRole `json:"role,omitempty"`
 }
 
+// Update a User's IAM role
 func (c Client) UpdateUserRole(ctx context.Context, id UUID, req UpdateUserRoleRequest) (*Operation, error) {
 	path := fmt.Sprintf("/user/%v", id)
 

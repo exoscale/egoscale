@@ -3681,6 +3681,32 @@ type JSONSchemaGrafana struct {
 	Wal *bool `json:"wal,omitempty"`
 }
 
+type JSONSchemaKafkaAuditLogGroupBy string
+
+const (
+	JSONSchemaKafkaAuditLogGroupByUser      JSONSchemaKafkaAuditLogGroupBy = "user"
+	JSONSchemaKafkaAuditLogGroupByUserAndIP JSONSchemaKafkaAuditLogGroupBy = "user_and_ip"
+)
+
+type JSONSchemaKafkaAuditLogRecordType string
+
+const (
+	JSONSchemaKafkaAuditLogRecordTypeUserActivity   JSONSchemaKafkaAuditLogRecordType = "user_activity"
+	JSONSchemaKafkaAuditLogRecordTypeUserOperations JSONSchemaKafkaAuditLogRecordType = "user_operations"
+)
+
+// Enable Kafka audit logging by providing this object. Removing it disables the feature. Enabling, updating, or disabling audit logging causes a rolling restart of all Kafka brokers.
+type JSONSchemaKafkaAuditLog struct {
+	// Aggregation period in seconds over which audit log entries are batched before being emitted.
+	AggregationPeriodSec int `json:"aggregation_period_sec,omitempty" validate:"omitempty,gte=1,lte=1800"`
+	// Group audit log entries by user or by user and IP address. Only valid when record_type is user_operations.
+	GroupBy JSONSchemaKafkaAuditLogGroupBy `json:"group_by,omitempty"`
+	// Whether to include denied authorization attempts in the audit log.
+	IncludeDenials *bool `json:"include_denials,omitempty"`
+	// user_operations records individual Kafka API calls (produce, fetch, etc.). user_activity records higher-level user actions.
+	RecordType JSONSchemaKafkaAuditLogRecordType `json:"record_type,omitempty"`
+}
+
 type JSONSchemaKafkaCompressionType string
 
 const (
@@ -3715,6 +3741,8 @@ const (
 
 // Kafka broker configuration values
 type JSONSchemaKafka struct {
+	// Enable Kafka audit logging by providing this object. Removing it disables the feature. Enabling, updating, or disabling audit logging causes a rolling restart of all Kafka brokers.
+	AuditLog *JSONSchemaKafkaAuditLog `json:"audit_log,omitempty"`
 	// Enable auto creation of topics
 	AutoCreateTopicsEnable *bool `json:"auto_create_topics_enable,omitempty"`
 	// Specify the final compression type for a given topic. This configuration accepts the standard compression codecs ('gzip', 'snappy', 'lz4', 'zstd'). It additionally accepts 'uncompressed' which is equivalent to no compression; and 'producer' which means retain the original compression codec set by the producer.
@@ -3723,12 +3751,52 @@ type JSONSchemaKafka struct {
 	ConnectionsMaxIdleMS int `json:"connections_max_idle_ms,omitempty" validate:"omitempty,gte=1000,lte=3.6e+06"`
 	// Replication factor for autocreated topics
 	DefaultReplicationFactor int `json:"default_replication_factor,omitempty" validate:"omitempty,gte=1,lte=10"`
+	// The heartbeat interval given to the members of a consumer group using the consumer rebalance protocol. Must be between group.consumer.min.heartbeat.interval.ms and group.consumer.max.heartbeat.interval.ms, and lower than group.consumer.session.timeout.ms. (Default: 5000 ms (5 seconds)) Requires Kafka 4.0 or later.
+	GroupConsumerHeartbeatIntervalMS int `json:"group_consumer_heartbeat_interval_ms,omitempty" validate:"omitempty,gte=500,lte=1.8e+06"`
+	// The maximum heartbeat interval allowed for consumer group members using the consumer rebalance protocol. Must not be less than group.consumer.min.heartbeat.interval.ms. (Default: 15000 ms (15 seconds)) Requires Kafka 4.0 or later.
+	GroupConsumerMaxHeartbeatIntervalMS int `json:"group_consumer_max_heartbeat_interval_ms,omitempty" validate:"omitempty,gte=500,lte=1.8e+06"`
+	// The maximum session timeout allowed for consumer group members using the consumer rebalance protocol. Must not be less than group.consumer.min.session.timeout.ms. (Default: 60000 ms (60 seconds)) Requires Kafka 4.0 or later.
+	GroupConsumerMaxSessionTimeoutMS int `json:"group_consumer_max_session_timeout_ms,omitempty" validate:"omitempty,gte=1000,lte=1.8e+06"`
+	// The minimum heartbeat interval allowed for consumer group members using the consumer rebalance protocol. Must not be greater than group.consumer.max.heartbeat.interval.ms. (Default: 5000 ms (5 seconds)) Requires Kafka 4.0 or later.
+	GroupConsumerMinHeartbeatIntervalMS int `json:"group_consumer_min_heartbeat_interval_ms,omitempty" validate:"omitempty,gte=500,lte=1.8e+06"`
+	// The minimum session timeout allowed for consumer group members using the consumer rebalance protocol. Must not be greater than group.consumer.max.session.timeout.ms. (Default: 45000 ms (45 seconds)) Requires Kafka 4.0 or later.
+	GroupConsumerMinSessionTimeoutMS int `json:"group_consumer_min_session_timeout_ms,omitempty" validate:"omitempty,gte=1000,lte=1.8e+06"`
+	// The timeout used to detect consumer group member failures when using the consumer rebalance protocol. Must be between group.consumer.min.session.timeout.ms and group.consumer.max.session.timeout.ms. (Default: 45000 ms (45 seconds)) Requires Kafka 4.0 or later.
+	GroupConsumerSessionTimeoutMS int `json:"group_consumer_session_timeout_ms,omitempty" validate:"omitempty,gte=1000,lte=1.8e+06"`
+	// The enabled consumer group rebalance protocols. Use consumer, classic, share, streams to enable Kafka share groups.
+	GroupCoordinatorRebalanceProtocols string `json:"group_coordinator_rebalance_protocols,omitempty"`
 	// The amount of time, in milliseconds, the group coordinator will wait for more consumers to join a new group before performing the first rebalance. A longer delay means potentially fewer rebalances, but increases the time until processing begins. The default value for this is 3 seconds. During development and testing it might be desirable to set this to 0 in order to not delay test execution time.
 	GroupInitialRebalanceDelayMS int `json:"group_initial_rebalance_delay_ms,omitempty" validate:"omitempty,gte=0,lte=300000"`
 	// The maximum allowed session timeout for registered consumers. Longer timeouts give consumers more time to process messages in between heartbeats at the cost of a longer time to detect failures.
 	GroupMaxSessionTimeoutMS int `json:"group_max_session_timeout_ms,omitempty" validate:"omitempty,gte=0,lte=1.8e+06"`
 	// The minimum allowed session timeout for registered consumers. Longer timeouts give consumers more time to process messages in between heartbeats at the cost of a longer time to detect failures.
 	GroupMinSessionTimeoutMS int `json:"group_min_session_timeout_ms,omitempty" validate:"omitempty,gte=0,lte=60000"`
+	// The maximum delivery attempts for a share-group record.
+	GroupShareDeliveryCountLimit int `json:"group_share_delivery_count_limit,omitempty" validate:"omitempty,gte=2,lte=10"`
+	// The heartbeat interval used by share group members.
+	GroupShareHeartbeatIntervalMS int `json:"group_share_heartbeat_interval_ms,omitempty"`
+	// The maximum number of share groups allowed on the broker.
+	GroupShareMaxGroups int `json:"group_share_max_groups,omitempty"`
+	// The maximum heartbeat interval allowed for share group members.
+	GroupShareMaxHeartbeatIntervalMS int `json:"group_share_max_heartbeat_interval_ms,omitempty"`
+	// The maximum record lock duration allowed for share groups.
+	GroupShareMaxRecordLockDurationMS int `json:"group_share_max_record_lock_duration_ms,omitempty"`
+	// The maximum session timeout allowed for share group members.
+	GroupShareMaxSessionTimeoutMS int `json:"group_share_max_session_timeout_ms,omitempty"`
+	// The maximum number of members allowed in a share group.
+	GroupShareMaxSize int `json:"group_share_max_size,omitempty" validate:"omitempty,gte=10,lte=1000"`
+	// The minimum heartbeat interval allowed for share group members.
+	GroupShareMinHeartbeatIntervalMS int `json:"group_share_min_heartbeat_interval_ms,omitempty"`
+	// The minimum record lock duration allowed for share groups.
+	GroupShareMinRecordLockDurationMS int `json:"group_share_min_record_lock_duration_ms,omitempty"`
+	// The minimum session timeout allowed for share group members.
+	GroupShareMinSessionTimeoutMS int `json:"group_share_min_session_timeout_ms,omitempty"`
+	// The maximum number of record locks allowed per share group partition.
+	GroupSharePartitionMaxRecordLocks int `json:"group_share_partition_max_record_locks,omitempty" validate:"omitempty,gte=100,lte=10000"`
+	// The duration for which a fetched share-group record is locked.
+	GroupShareRecordLockDurationMS int `json:"group_share_record_lock_duration_ms,omitempty" validate:"omitempty,gte=1000,lte=3.6e+06"`
+	// The timeout used to detect share group member failures.
+	GroupShareSessionTimeoutMS int `json:"group_share_session_timeout_ms,omitempty"`
 	// Configure log cleaner for topic compaction
 	LogCleanupAndCompaction *JSONSchemaKafkaLogCleanupAndCompaction `json:"log-cleanup-and-compaction,omitempty"`
 	// The number of messages accumulated on a log partition before messages are flushed to disk
@@ -3745,6 +3813,10 @@ type JSONSchemaKafka struct {
 	LogLocalRetentionMS int `json:"log_local_retention_ms,omitempty" validate:"omitempty,gte=-2,lte=9.223372036854776e+18"`
 	// This configuration controls whether down-conversion of message formats is enabled to satisfy consume requests.
 	LogMessageDownconversionEnable *bool `json:"log_message_downconversion_enable,omitempty"`
+	// The maximum difference allowed between the timestamp when a broker receives a message and the timestamp specified in the message. If message.timestamp.type=CreateTime, a message will be rejected if the difference in timestamp exceeds this threshold. Applies only for messages with timestamps later than the broker's timestamp. (Default: 9223372036854775807 (Long.MAX_VALUE))
+	LogMessageTimestampAfterMaxMS int `json:"log_message_timestamp_after_max_ms,omitempty" validate:"omitempty,gte=0,lte=9.223372036854776e+18"`
+	// The maximum difference allowed between the timestamp when a broker receives a message and the timestamp specified in the message. If message.timestamp.type=CreateTime, a message will be rejected if the difference in timestamp exceeds this threshold. Applies only for messages with timestamps earlier than the broker's timestamp. (Default: 9223372036854775807 (Long.MAX_VALUE))
+	LogMessageTimestampBeforeMaxMS int `json:"log_message_timestamp_before_max_ms,omitempty" validate:"omitempty,gte=0,lte=9.223372036854776e+18"`
 	// The maximum difference allowed between the timestamp when a broker receives a message and the timestamp specified in the message
 	LogMessageTimestampDifferenceMaxMS int `json:"log_message_timestamp_difference_max_ms,omitempty" validate:"omitempty,gte=0,lte=9.223372036854776e+18"`
 	// Define whether the timestamp in the message is message create time or log append time.
@@ -3783,6 +3855,10 @@ type JSONSchemaKafka struct {
 	ReplicaFetchMaxBytes int `json:"replica_fetch_max_bytes,omitempty" validate:"omitempty,gte=1.048576e+06,lte=1.048576e+08"`
 	// Maximum bytes expected for the entire fetch response (defaults to 10485760). Records are fetched in batches, and if the first record batch in the first non-empty partition of the fetch is larger than this value, the record batch will still be returned to ensure that progress can be made. As such, this is not an absolute maximum.
 	ReplicaFetchResponseMaxBytes int `json:"replica_fetch_response_max_bytes,omitempty" validate:"omitempty,gte=1.048576e+07,lte=1.048576e+09"`
+	// Accept tokens whatever their audience when sasl_oauthbearer_expected_audience is not set. Either this or sasl_oauthbearer_expected_audience is required when sasl_oauthbearer_jwks_endpoint_url is set. Apache Kafka only has this option from version 4.4: before that, the audience is not verified unless sasl_oauthbearer_expected_audience is set (Default: false).
+	SaslOauthbearerAllowUnverifiedAudience *bool `json:"sasl_oauthbearer_allow_unverified_audience,omitempty"`
+	// Accept tokens whatever their issuer when sasl_oauthbearer_expected_issuer is not set. Either this or sasl_oauthbearer_expected_issuer is required when sasl_oauthbearer_jwks_endpoint_url is set. Apache Kafka only has this option from version 4.4: before that, the issuer is not verified unless sasl_oauthbearer_expected_issuer is set (Default: false).
+	SaslOauthbearerAllowUnverifiedIssuer *bool `json:"sasl_oauthbearer_allow_unverified_issuer,omitempty"`
 	// The (optional) comma-delimited setting for the broker to use to verify that the JWT was issued for one of the expected audiences.
 	SaslOauthbearerExpectedAudience string `json:"sasl_oauthbearer_expected_audience,omitempty" validate:"omitempty,lte=128"`
 	// Optional setting for the broker to use to verify that the JWT was created by the expected issuer.
@@ -3852,6 +3928,8 @@ type JSONSchemaKafkaConnect struct {
 	OffsetFlushIntervalMS int `json:"offset_flush_interval_ms,omitempty" validate:"omitempty,gte=1,lte=1e+08"`
 	// Maximum number of milliseconds to wait for records to flush and partition offset data to be committed to offset storage before cancelling the process and restoring the offset data to be committed in a future attempt (defaults to 5000).
 	OffsetFlushTimeoutMS int `json:"offset_flush_timeout_ms,omitempty" validate:"omitempty,gte=1,lte=2.147483647e+09"`
+	// When enabled, connectors will automatically resolve IPv6 addresses from external server names configured with dual-stack.
+	PreferIpv6AddressEnable *bool `json:"prefer_ipv6_address_enable,omitempty"`
 	// This setting gives the upper bound of the batch size to be sent. If there are fewer than this many bytes accumulated for this partition, the producer will 'linger' for the linger.ms time waiting for more records to show up. A batch size of zero will disable batching entirely (defaults to 16384).
 	ProducerBatchSize int `json:"producer_batch_size,omitempty" validate:"omitempty,gte=0,lte=5.24288e+06"`
 	// The total bytes of memory the producer can use to buffer records waiting to be sent to the broker (defaults to 33554432).
@@ -3898,6 +3976,8 @@ const (
 type JSONSchemaKafkaRest struct {
 	// If true the consumer's offset will be periodically committed to Kafka in the background
 	ConsumerEnableAutoCommit *bool `json:"consumer_enable_auto_commit,omitempty"`
+	// Specifies the maximum duration (in seconds) a client can remain idle before it is deleted. If a consumer is inactive, it will exit the consumer group, and its state will be discarded. A value of 0 (default) indicates that the consumer will not be disconnected automatically due to inactivity.
+	ConsumerIdleDisconnectTimeout int `json:"consumer_idle_disconnect_timeout,omitempty" validate:"omitempty,gte=0,lte=2.147483647e+09"`
 	// Maximum number of bytes in unencoded message keys and values by a single request
 	ConsumerRequestMaxBytes int `json:"consumer_request_max_bytes,omitempty" validate:"omitempty,gte=0,lte=6.7108864e+08"`
 	// The maximum total time to wait for messages for a request if the maximum number of messages has not yet been reached
@@ -4904,6 +4984,18 @@ type JSONSchemaPglookout struct {
 type JSONSchemaSchemaRegistry struct {
 	// If true, Karapace / Schema Registry on the service nodes can participate in leader election. It might be needed to disable this when the schemas topic is replicated to a secondary cluster and Karapace / Schema Registry there must not participate in leader election. Defaults to `true`.
 	LeaderEligibility *bool `json:"leader_eligibility,omitempty"`
+	// If enabled, kafka errors which can be retried or custom errors specified for the service will not be raised, instead, a warning log is emitted. This will denoise issue tracking systems, i.e. sentry. Defaults to `true`.
+	RetriableErrorsSilenced *bool `json:"retriable_errors_silenced,omitempty"`
+	// If enabled, the Schema Registry validates OAuth 2.0/OIDC JWT bearer tokens. Requires `sasl_oauthbearer_jwks_endpoint_url`, `sasl_oauthbearer_expected_issuer`, and `sasl_oauthbearer_expected_audience` under `kafka`. Defaults to `false`.
+	SaslOauthbearerAuthenticationEnabled *bool `json:"sasl_oauthbearer_authentication_enabled,omitempty"`
+	// If enabled, the Schema Registry enforces role-based authorization using the JWT roles claim. It also enables `sasl_oauthbearer_authentication_enabled` if it isn't already enabled. Authorization requires authentication. Defaults to `false`.
+	SaslOauthbearerAuthorizationEnabled *bool `json:"sasl_oauthbearer_authorization_enabled,omitempty"`
+	// Maps HTTP methods to allowed roles. Use a JSON object with `GET`, `POST`, `PUT`, and `DELETE` keys mapped to arrays of roles. Role names use the `karapace.` prefix. Example: `{"GET": ["karapace.schema:read"], "POST": [], "PUT": [], "DELETE": []}`.
+	SaslOauthbearerMethodRoles string `json:"sasl_oauthbearer_method_roles,omitempty" validate:"omitempty,lte=4096"`
+	// The JSON path the Schema Registry uses to find the roles claim in the JWT. Defaults to `resource_access.karapace.roles`.
+	SaslOauthbearerRolesClaimPath string `json:"sasl_oauthbearer_roles_claim_path,omitempty" validate:"omitempty,lte=128"`
+	// If enabled, causes the Karapace schema-registry service to shutdown when there are invalid schema records in the `_schemas` topic. Defaults to `false`.
+	SchemaReaderStrictMode *bool `json:"schema_reader_strict_mode,omitempty"`
 	// The durable single partition topic that acts as the durable log for the data. This topic must be compacted to avoid losing data due to retention policy. Please note that changing this configuration in an existing Schema Registry / Karapace setup leads to previous schemas being inaccessible, data encoded with them potentially unreadable and schema ID sequence put out of order. It's only possible to do the switch while Schema Registry / Karapace is disabled. Defaults to `_schemas`.
 	TopicName string `json:"topic_name,omitempty" validate:"omitempty,gte=1,lte=249"`
 }

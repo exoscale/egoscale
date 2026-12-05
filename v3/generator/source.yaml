@@ -858,6 +858,40 @@ components:
           example: true
           title: leader_eligibility
           type: boolean
+        retriable_errors_silenced:
+          description: If enabled, kafka errors which can be retried or custom errors specified for the service will not be raised, instead, a warning log is emitted. This will denoise issue tracking systems, i.e. sentry. Defaults to `true`.
+          example: true
+          title: retriable_errors_silenced
+          type: boolean
+        sasl_oauthbearer_authentication_enabled:
+          description: If enabled, the Schema Registry validates OAuth 2.0/OIDC JWT bearer tokens. Requires `sasl_oauthbearer_jwks_endpoint_url`, `sasl_oauthbearer_expected_issuer`, and `sasl_oauthbearer_expected_audience` under `kafka`. Defaults to `false`.
+          example: true
+          title: Enable OIDC authentication for Schema Registry
+          type: boolean
+        sasl_oauthbearer_authorization_enabled:
+          description: If enabled, the Schema Registry enforces role-based authorization using the JWT roles claim. It also enables `sasl_oauthbearer_authentication_enabled` if it isn't already enabled. Authorization requires authentication. Defaults to `false`.
+          example: true
+          title: Enable OIDC authorization for Schema Registry
+          type: boolean
+        sasl_oauthbearer_method_roles:
+          description: 'Maps HTTP methods to allowed roles. Use a JSON object with `GET`, `POST`, `PUT`, and `DELETE` keys mapped to arrays of roles. Role names use the `karapace.` prefix. Example: `{"GET": ["karapace.schema:read"], "POST": [], "PUT": [], "DELETE": []}`.'
+          example: '{"GET":["karapace.schema:read"],"POST":[],"PUT":[],"DELETE":[]}'
+          maxLength: 4096
+          pattern: ^\s*(?=.*"GET":\s*\[[^\]]*\])(?=.*"POST":\s*\[[^\]]*\])(?=.*"PUT":\s*\[[^\]]*\])(?=.*"DELETE":\s*\[[^\]]*\])\{\s*(?:"(?:GET|POST|PUT|DELETE)":\s*\[[^\]]*\]\s*,?\s*){4}\}\s*$
+          title: sasl.oauthbearer.method.roles
+          type: string
+        sasl_oauthbearer_roles_claim_path:
+          description: The JSON path the Schema Registry uses to find the roles claim in the JWT. Defaults to `resource_access.karapace.roles`.
+          example: resource_access.karapace.roles
+          maxLength: 128
+          pattern: ^[^\r\n]*\S[^\r\n]*$
+          title: sasl.oauthbearer.roles.claim.path
+          type: string
+        schema_reader_strict_mode:
+          description: If enabled, causes the Karapace schema-registry service to shutdown when there are invalid schema records in the `_schemas` topic. Defaults to `false`.
+          example: false
+          title: schema_reader_strict_mode
+          type: boolean
         topic_name:
           description: The durable single partition topic that acts as the durable log for the data. This topic must be compacted to avoid losing data due to retention policy. Please note that changing this configuration in an existing Schema Registry / Karapace setup leads to previous schemas being inaccessible, data encoded with them potentially unreadable and schema ID sequence put out of order. It's only possible to do the switch while Schema Registry / Karapace is disabled. Defaults to `_schemas`.
           example: _schemas
@@ -2119,6 +2153,12 @@ components:
           minimum: 1
           title: The interval at which to try committing offsets for tasks
           type: integer
+        prefer_ipv6_address_enable:
+          description: When enabled, connectors will automatically resolve IPv6 addresses from external server names configured with dual-stack.
+          example: true
+          title: Let connectors prefer IPv6 addresses from dual-stack external servers.
+          type: boolean
+          default: false
         scheduled_rebalance_max_delay_ms:
           description: The maximum delay that is scheduled in order to wait for the return of one or more departed workers before rebalancing and reassigning their connectors and tasks to the group. During this period the connectors and tasks of the departed workers remain unassigned. Defaults to 5 minutes.
           example: 300000
@@ -2909,12 +2949,28 @@ components:
     json-schema-kafka:
       additionalProperties: false
       properties:
+        group_share_max_groups:
+          description: The maximum number of share groups allowed on the broker.
+          title: group.share.max.groups
+          type: integer
         sasl_oauthbearer_expected_audience:
           description: The (optional) comma-delimited setting for the broker to use to verify that the JWT was issued for one of the expected audiences.
           maxLength: 128
           pattern: ^[^\r\n]*$
           title: sasl.oauthbearer.expected.audience
           type: string
+        log_message_timestamp_before_max_ms:
+          description: 'The maximum difference allowed between the timestamp when a broker receives a message and the timestamp specified in the message. If message.timestamp.type=CreateTime, a message will be rejected if the difference in timestamp exceeds this threshold. Applies only for messages with timestamps earlier than the broker''s timestamp. (Default: 9223372036854775807 (Long.MAX_VALUE))'
+          maximum: 9223372036854775807
+          minimum: 0
+          title: log.message.timestamp.before.max.ms
+          type: integer
+        log_message_timestamp_after_max_ms:
+          description: 'The maximum difference allowed between the timestamp when a broker receives a message and the timestamp specified in the message. If message.timestamp.type=CreateTime, a message will be rejected if the difference in timestamp exceeds this threshold. Applies only for messages with timestamps later than the broker''s timestamp. (Default: 9223372036854775807 (Long.MAX_VALUE))'
+          maximum: 9223372036854775807
+          minimum: 0
+          title: log.message.timestamp.after.max.ms
+          type: integer
         group_max_session_timeout_ms:
           description: The maximum allowed session timeout for registered consumers. Longer timeouts give consumers more time to process messages in between heartbeats at the cost of a longer time to detect failures.
           example: 1800000
@@ -2965,11 +3021,25 @@ components:
           minimum: 0
           title: log.index.interval.bytes
           type: integer
+        group_consumer_heartbeat_interval_ms:
+          description: 'The heartbeat interval given to the members of a consumer group using the consumer rebalance protocol. Must be between group.consumer.min.heartbeat.interval.ms and group.consumer.max.heartbeat.interval.ms, and lower than group.consumer.session.timeout.ms. (Default: 5000 ms (5 seconds)) Requires Kafka 4.0 or later.'
+          example: 5000
+          maximum: 1800000
+          minimum: 500
+          title: group.consumer.heartbeat.interval.ms
+          type: integer
         replica_fetch_max_bytes:
           description: The number of bytes of messages to attempt to fetch for each partition (defaults to 1048576). This is not an absolute maximum, if the first record batch in the first non-empty partition of the fetch is larger than this value, the record batch will still be returned to ensure that progress can be made.
           maximum: 104857600
           minimum: 1048576
           title: replica.fetch.max.bytes
+          type: integer
+        group_consumer_min_session_timeout_ms:
+          description: 'The minimum session timeout allowed for consumer group members using the consumer rebalance protocol. Must not be greater than group.consumer.max.session.timeout.ms. (Default: 45000 ms (45 seconds)) Requires Kafka 4.0 or later.'
+          example: 45000
+          maximum: 1800000
+          minimum: 1000
+          title: group.consumer.min.session.timeout.ms
           type: integer
         num_partitions:
           description: Number of partitions for autocreated topics
@@ -2997,6 +3067,13 @@ components:
             - LogAppendTime
           title: log.message.timestamp.type
           type: string
+        group_share_delivery_count_limit:
+          description: The maximum delivery attempts for a share-group record.
+          example: 5
+          maximum: 10
+          minimum: 2
+          title: group.share.delivery.count.limit
+          type: integer
         connections_max_idle_ms:
           description: 'Idle connections timeout: the server socket processor threads close the connections that idle for longer than this.'
           example: 540000
@@ -3009,6 +3086,13 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           title: log.flush.interval.ms
+          type: integer
+        group_consumer_session_timeout_ms:
+          description: 'The timeout used to detect consumer group member failures when using the consumer rebalance protocol. Must be between group.consumer.min.session.timeout.ms and group.consumer.max.session.timeout.ms. (Default: 45000 ms (45 seconds)) Requires Kafka 4.0 or later.'
+          example: 45000
+          maximum: 1800000
+          minimum: 1000
+          title: group.consumer.session.timeout.ms
           type: integer
         log_preallocate:
           description: Should pre allocate file when create new segment?
@@ -3028,6 +3112,25 @@ components:
           maximum: 100001200
           minimum: 0
           title: message.max.bytes
+          type: integer
+        group_share_partition_max_record_locks:
+          description: The maximum number of record locks allowed per share group partition.
+          example: 2000
+          maximum: 10000
+          minimum: 100
+          title: group.share.partition.max.record.locks
+          type: integer
+        group_share_min_session_timeout_ms:
+          description: The minimum session timeout allowed for share group members.
+          example: 45000
+          title: group.share.min.session.timeout.ms
+          type: integer
+        group_share_max_size:
+          description: The maximum number of members allowed in a share group.
+          example: 200
+          maximum: 1000
+          minimum: 10
+          title: group.share.max.size
           type: integer
         group_initial_rebalance_delay_ms:
           description: The amount of time, in milliseconds, the group coordinator will wait for more consumers to join a new group before performing the first rebalance. A longer delay means potentially fewer rebalances, but increases the time until processing begins. The default value for this is 3 seconds. During development and testing it might be desirable to set this to 0 in order to not delay test execution time.
@@ -3055,11 +3158,28 @@ components:
           minimum: 600000
           title: transaction.remove.expired.transaction.cleanup.interval.ms
           type: integer
+        sasl_oauthbearer_allow_unverified_issuer:
+          description: 'Accept tokens whatever their issuer when sasl_oauthbearer_expected_issuer is not set. Either this or sasl_oauthbearer_expected_issuer is required when sasl_oauthbearer_jwks_endpoint_url is set. Apache Kafka only has this option from version 4.4: before that, the issuer is not verified unless sasl_oauthbearer_expected_issuer is set (Default: false).'
+          example: true
+          title: sasl.oauthbearer.allow.unverified.issuer
+          type: boolean
         transaction_partition_verification_enable:
           description: Enable verification that checks that the partition has been added to the transaction before writing transactional records to the partition
           example: true
           title: transaction.partition.verification.enable
           type: boolean
+        group_share_heartbeat_interval_ms:
+          description: The heartbeat interval used by share group members.
+          example: 5000
+          title: group.share.heartbeat.interval.ms
+          type: integer
+        group_consumer_max_session_timeout_ms:
+          description: 'The maximum session timeout allowed for consumer group members using the consumer rebalance protocol. Must not be less than group.consumer.min.session.timeout.ms. (Default: 60000 ms (60 seconds)) Requires Kafka 4.0 or later.'
+          example: 60000
+          maximum: 1800000
+          minimum: 1000
+          title: group.consumer.max.session.timeout.ms
+          type: integer
         default_replication_factor:
           description: Replication factor for autocreated topics
           maximum: 10
@@ -3072,11 +3192,23 @@ components:
           minimum: 1
           title: log.roll.ms
           type: integer
+        group_share_record_lock_duration_ms:
+          description: The duration for which a fetched share-group record is locked.
+          example: 30000
+          maximum: 3600000
+          minimum: 1000
+          title: group.share.record.lock.duration.ms
+          type: integer
         producer_purgatory_purge_interval_requests:
           description: The purge interval (in number of requests) of the producer request purgatory(defaults to 1000).
           maximum: 10000
           minimum: 10
           title: producer.purgatory.purge.interval.requests
+          type: integer
+        group_share_max_heartbeat_interval_ms:
+          description: The maximum heartbeat interval allowed for share group members.
+          example: 15000
+          title: group.share.max.heartbeat.interval.ms
           type: integer
         log_retention_bytes:
           description: The maximum size of the log before deleting messages
@@ -3091,6 +3223,49 @@ components:
           minimum: 1
           title: min.insync.replicas
           type: integer
+        group_share_min_heartbeat_interval_ms:
+          description: The minimum heartbeat interval allowed for share group members.
+          example: 5000
+          title: group.share.min.heartbeat.interval.ms
+          type: integer
+        audit_log:
+          description: Enable Kafka audit logging by providing this object. Removing it disables the feature. Enabling, updating, or disabling audit logging causes a rolling restart of all Kafka brokers.
+          title: Kafka audit logging configuration
+          type: object
+          additionalProperties: false
+          properties:
+            record_type:
+              description: user_operations records individual Kafka API calls (produce, fetch, etc.). user_activity records higher-level user actions.
+              enum:
+                - user_activity
+                - user_operations
+              example: user_operations
+              title: Audit log type
+              type: string
+              default: user_operations
+            aggregation_period_sec:
+              description: Aggregation period in seconds over which audit log entries are batched before being emitted.
+              example: 300
+              maximum: 1800
+              minimum: 1
+              title: Aggregation period in seconds
+              type: integer
+              default: 300
+            include_denials:
+              description: Whether to include denied authorization attempts in the audit log.
+              example: false
+              title: Include log denials
+              type: boolean
+              default: false
+            group_by:
+              description: Group audit log entries by user or by user and IP address. Only valid when record_type is user_operations.
+              enum:
+                - user
+                - user_and_ip
+              example: user
+              title: Group by
+              type: string
+              default: user_and_ip
         compression_type:
           description: Specify the final compression type for a given topic. This configuration accepts the standard compression codecs ('gzip', 'snappy', 'lz4', 'zstd'). It additionally accepts 'uncompressed' which is equivalent to no compression; and 'producer' which means retain the original compression codec set by the producer.
           enum:
@@ -3102,6 +3277,18 @@ components:
             - producer
           title: compression.type
           type: string
+        group_consumer_max_heartbeat_interval_ms:
+          description: 'The maximum heartbeat interval allowed for consumer group members using the consumer rebalance protocol. Must not be less than group.consumer.min.heartbeat.interval.ms. (Default: 15000 ms (15 seconds)) Requires Kafka 4.0 or later.'
+          example: 15000
+          maximum: 1800000
+          minimum: 500
+          title: group.consumer.max.heartbeat.interval.ms
+          type: integer
+        group_share_session_timeout_ms:
+          description: The timeout used to detect share group member failures.
+          example: 45000
+          title: group.share.session.timeout.ms
+          type: integer
         log_message_timestamp_difference_max_ms:
           description: The maximum difference allowed between the timestamp when a broker receives a message and the timestamp specified in the message
           maximum: 9223372036854775807
@@ -3132,12 +3319,35 @@ components:
           minimum: 1000
           title: max.incremental.fetch.session.cache.slots
           type: integer
+        group_share_max_session_timeout_ms:
+          description: The maximum session timeout allowed for share group members.
+          example: 60000
+          title: group.share.max.session.timeout.ms
+          type: integer
         log_retention_hours:
           description: The number of hours to keep a log file before deleting it
           maximum: 2147483647
           minimum: -1
           title: log.retention.hours
           type: integer
+        sasl_oauthbearer_allow_unverified_audience:
+          description: 'Accept tokens whatever their audience when sasl_oauthbearer_expected_audience is not set. Either this or sasl_oauthbearer_expected_audience is required when sasl_oauthbearer_jwks_endpoint_url is set. Apache Kafka only has this option from version 4.4: before that, the audience is not verified unless sasl_oauthbearer_expected_audience is set (Default: false).'
+          example: true
+          title: sasl.oauthbearer.allow.unverified.audience
+          type: boolean
+        group_coordinator_rebalance_protocols:
+          description: The enabled consumer group rebalance protocols. Use consumer, classic, share, streams to enable Kafka share groups.
+          enum:
+            - classic
+            - classic,consumer
+            - classic,share
+            - classic,streams
+            - classic,consumer,share
+            - classic,consumer,streams
+            - classic,consumer,share,streams
+          example: classic,consumer,streams
+          title: group.coordinator.rebalance.protocols
+          type: string
         group_min_session_timeout_ms:
           description: The minimum allowed session timeout for registered consumers. Longer timeouts give consumers more time to process messages in between heartbeats at the cost of a longer time to detect failures.
           example: 6000
@@ -3150,6 +3360,16 @@ components:
           maximum: 209715200
           minimum: 10485760
           title: socket.request.max.bytes
+          type: integer
+        group_share_max_record_lock_duration_ms:
+          description: The maximum record lock duration allowed for share groups.
+          example: 60000
+          title: group.share.max.record.lock.duration.ms
+          type: integer
+        group_share_min_record_lock_duration_ms:
+          description: The minimum record lock duration allowed for share groups.
+          example: 15000
+          title: group.share.min.record.lock.duration.ms
           type: integer
         log_segment_bytes:
           description: The maximum size of a single log file
@@ -3208,6 +3428,13 @@ components:
           maximum: 9223372036854775807
           minimum: -1
           title: log.retention.ms
+          type: integer
+        group_consumer_min_heartbeat_interval_ms:
+          description: 'The minimum heartbeat interval allowed for consumer group members using the consumer rebalance protocol. Must not be greater than group.consumer.max.heartbeat.interval.ms. (Default: 5000 ms (5 seconds)) Requires Kafka 4.0 or later.'
+          example: 5000
+          maximum: 1800000
+          minimum: 500
+          title: group.consumer.min.heartbeat.interval.ms
           type: integer
       title: Kafka broker configuration values
       type: object
@@ -7967,6 +8194,13 @@ components:
             - "1"
           title: producer.acks
           type: string
+        consumer_idle_disconnect_timeout:
+          description: Specifies the maximum duration (in seconds) a client can remain idle before it is deleted. If a consumer is inactive, it will exit the consumer group, and its state will be discarded. A value of 0 (default) indicates that the consumer will not be disconnected automatically due to inactivity.
+          maximum: 2147483647
+          minimum: 0
+          title: consumer.idle.disconnect.timeout
+          type: integer
+          default: 0
         consumer_request_max_bytes:
           default: 67108864
           description: Maximum number of bytes in unencoded message keys and values by a single request
@@ -12587,7 +12821,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -12602,6 +12835,7 @@ paths:
             type: string
             format: uuid
       summary: Delete a Load Balancer Service
+      description: ""
       operationId: delete-load-balancer-service
     put:
       tags:
@@ -12613,7 +12847,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -12628,6 +12861,7 @@ paths:
             type: string
             format: uuid
       summary: Update a Load Balancer Service
+      description: ""
       requestBody:
         required: true
         content:
@@ -12696,7 +12930,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/load-balancer-service'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -12711,6 +12944,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve Load Balancer Service details
+      description: ""
       operationId: get-load-balancer-service
   /dbaas-external-endpoint-opensearch/{endpoint-id}:
     delete:
@@ -12723,7 +12957,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Delete OpenSearch logs external integration endpoint'
       parameters:
         - in: path
           required: true
@@ -12732,6 +12965,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Delete OpenSearch logs external integration endpoint'
       operationId: delete-dbaas-external-endpoint-opensearch
     get:
       tags:
@@ -12743,7 +12977,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-endpoint-opensearch-output'
-      description: '[BETA] Get OpenSearch Logs external integration endpoint settings'
       parameters:
         - in: path
           required: true
@@ -12752,6 +12985,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Get OpenSearch Logs external integration endpoint settings'
       operationId: get-dbaas-external-endpoint-opensearch
     put:
       tags:
@@ -12763,7 +12997,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Update OpenSearch Logs external integration endpoint'
       parameters:
         - in: path
           required: true
@@ -12772,6 +13005,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Update OpenSearch Logs external integration endpoint'
       requestBody:
         required: true
         content:
@@ -12790,7 +13024,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-opensearch-acl-config'
-      description: null
       parameters:
         - in: path
           required: true
@@ -12809,7 +13042,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -12835,7 +13067,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -12844,6 +13075,7 @@ paths:
             type: string
             format: uuid
       summary: Scale an Instance Pool
+      description: ""
       requestBody:
         required: true
         content:
@@ -12872,7 +13104,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -12881,6 +13112,7 @@ paths:
             type: string
             format: uuid
       summary: Create a Snapshot of a Compute instance
+      description: ""
       operationId: create-snapshot
   /dbaas-valkey/{name}/migration/stop:
     post:
@@ -12893,7 +13125,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -12913,7 +13144,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/reverse-dns-record'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -12922,6 +13152,7 @@ paths:
             type: string
             format: uuid
       summary: Query the PTR DNS records for an elastic IP
+      description: ""
       operationId: get-reverse-dns-elastic-ip
     post:
       tags:
@@ -12933,7 +13164,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -12942,6 +13172,7 @@ paths:
             type: string
             format: uuid
       summary: Update/Create the PTR DNS record for an elastic IP
+      description: ""
       requestBody:
         required: true
         content:
@@ -12964,7 +13195,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -12973,6 +13203,7 @@ paths:
             type: string
             format: uuid
       summary: Delete the PTR DNS record for an elastic IP
+      description: ""
       operationId: delete-reverse-dns-elastic-ip
   /anti-affinity-group:
     get:
@@ -12990,9 +13221,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/anti-affinity-group'
-      description: ""
       parameters: []
       summary: List Anti-affinity Groups
+      description: ""
       operationId: list-anti-affinity-groups
     post:
       tags:
@@ -13004,9 +13235,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters: []
       summary: Create an Anti-affinity Group
+      description: ""
       requestBody:
         required: true
         content:
@@ -13048,7 +13279,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Disconnects an External Key Store and suspends periodic proxy health checks; keys backed by this store remain intact but cannot be used for cryptographic operations until it is reconnected.
       parameters:
         - in: path
           required: true
@@ -13057,6 +13287,7 @@ paths:
             type: string
             format: uuid
       summary: '[BETA] Disconnect Key Store'
+      description: Disconnects an External Key Store and suspends periodic proxy health checks; keys backed by this store remain intact but cannot be used for cryptographic operations until it is reconnected.
       operationId: disconnect-key-store
   /usage-report:
     get:
@@ -13104,7 +13335,6 @@ paths:
                           readOnly: true
                           description: Unit
                       description: Usage
-      description: Returns aggregated usage reports for an organization
       parameters:
         - in: query
           required: false
@@ -13112,6 +13342,7 @@ paths:
           schema:
             type: string
       summary: Retrieve organization usage reports
+      description: Returns aggregated usage reports for an organization
       operationId: get-usage-report
   /event:
     get:
@@ -13126,10 +13357,6 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/event'
-      description: |-
-        Retrieve Mutation Events for a given date range. Defaults to retrieving Events for the past 24 hours.
-                 Both a `from` and `to` arguments can be specified to filter Events over a specific period.
-                 Events will be the most descriptive possible but not all fields are mandatory
       parameters:
         - in: query
           required: false
@@ -13144,6 +13371,10 @@ paths:
             type: string
             format: date-time
       summary: List Events
+      description: |-
+        Retrieve Mutation Events for a given date range. Defaults to retrieving Events for the past 24 hours.
+                 Both a `from` and `to` arguments can be specified to filter Events over a specific period.
+                 Events will be the most descriptive possible but not all fields are mandatory
       operationId: list-events
   /security-group/{id}/rules/{rule-id}:
     delete:
@@ -13156,7 +13387,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -13171,6 +13401,7 @@ paths:
             type: string
             format: uuid
       summary: Delete a Security Group rule
+      description: ""
       operationId: delete-rule-from-security-group
   /dbaas-grafana/{name}/maintenance/start:
     put:
@@ -13183,7 +13414,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -13224,7 +13454,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Disable the periodic rotation of a KMS Key.
       parameters:
         - in: path
           required: true
@@ -13233,6 +13462,7 @@ paths:
             type: string
             format: uuid
       summary: Disable Key Rotation
+      description: Disable the periodic rotation of a KMS Key.
       operationId: disable-kms-key-rotation
   /dbaas-postgres/{service}/upgrade-check:
     post:
@@ -13245,7 +13475,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-task'
-      description: Check whether you can upgrade Postgres service to a newer version
       parameters:
         - in: path
           required: true
@@ -13253,6 +13482,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: ""
+      description: Check whether you can upgrade Postgres service to a newer version
       requestBody:
         required: true
         content:
@@ -13277,7 +13507,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: If no password is provided one will be generated automatically.
       parameters:
         - in: path
           required: true
@@ -13290,6 +13519,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-user-username'
       summary: Reset the credentials of a DBaaS mysql user
+      description: If no password is provided one will be generated automatically.
       requestBody:
         required: true
         content:
@@ -13315,7 +13545,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/get-inference-engine-help-response'
-      description: Get list of allowed inference engine parameters with their descriptions and allowed values
       parameters:
         - in: query
           required: false
@@ -13323,6 +13552,7 @@ paths:
           schema:
             type: string
       summary: Get inference-engine Help
+      description: Get list of allowed inference engine parameters with their descriptions and allowed values
       operationId: get-inference-engine-help
   /ai/api-key/{id}/revoke:
     post:
@@ -13353,7 +13583,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Revoke an AI API key. Key will be deleted after 30 days of retention
       parameters:
         - in: path
           required: true
@@ -13362,6 +13591,7 @@ paths:
             type: string
             format: uuid
       summary: '[BETA] Revoke AI API Key'
+      description: Revoke an AI API key. Key will be deleted after 30 days of retention
       operationId: revoke-ai-api-key
   /load-balancer:
     post:
@@ -13374,9 +13604,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters: []
       summary: Create a Load Balancer
+      description: ""
       requestBody:
         required: true
         content:
@@ -13420,9 +13650,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/load-balancer'
-      description: ""
       parameters: []
       summary: List Load Balancers
+      description: ""
       operationId: list-load-balancers
   /security-group:
     post:
@@ -13435,9 +13665,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters: []
       summary: Create a Security Group
+      description: ""
       requestBody:
         required: true
         content:
@@ -13472,11 +13702,6 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/security-group'
-      description: |-
-        Lists security groups. When visibility is set to public, lists public security groups.
-        Public security groups are objects maintained by Exoscale which contain source addresses for
-        relevant services hosted by Exoscale. They can be used a source in ingress rules and as a destination
-        in egress rules.
       parameters:
         - in: query
           required: false
@@ -13487,6 +13712,11 @@ paths:
               - private
               - public
       summary: List Security Groups.
+      description: |-
+        Lists security groups. When visibility is set to public, lists public security groups.
+        Public security groups are objects maintained by Exoscale which contain source addresses for
+        relevant services hosted by Exoscale. They can be used a source in ingress rules and as a destination
+        in egress rules.
       operationId: list-security-groups
   /dbaas-postgres/{service-name}/connection-pool:
     post:
@@ -13499,7 +13729,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -13507,6 +13736,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: Create a DBaaS PostgreSQL connection pool
+      description: ""
       requestBody:
         required: true
         content:
@@ -13544,7 +13774,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Update a DBaaS MySQL service
       parameters:
         - in: path
           required: true
@@ -13552,6 +13781,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: Update a DBaaS MySQL service
+      description: Update a DBaaS MySQL service
       requestBody:
         required: true
         content:
@@ -13689,7 +13919,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-service-mysql'
-      description: Get a DBaaS MySQL service
       parameters:
         - in: path
           required: true
@@ -13697,6 +13926,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: Get a DBaaS MySQL service
+      description: Get a DBaaS MySQL service
       operationId: get-dbaas-service-mysql
     post:
       tags:
@@ -13708,7 +13938,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Create a DBaaS MySQL service
       parameters:
         - in: path
           required: true
@@ -13716,6 +13945,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: Create a DBaaS MySQL service
+      description: Create a DBaaS MySQL service
       requestBody:
         required: true
         content:
@@ -13894,7 +14124,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -13914,7 +14143,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Private Networks are deprecated in favor of VPC.
       parameters:
         - in: path
           required: true
@@ -13923,6 +14151,7 @@ paths:
             type: string
             format: uuid
       summary: Attach a Compute instance to a Private Network
+      description: Private Networks are deprecated in favor of VPC.
       requestBody:
         required: true
         content:
@@ -13969,7 +14198,6 @@ paths:
                     type: string
                   expires-at:
                     type: string
-      description: '[BETA] Request generation of key/secret that allow caller to assume target role'
       parameters:
         - in: path
           required: true
@@ -13978,6 +14206,7 @@ paths:
             type: string
             format: uuid
       summary: '[BETA] Request generation of key/secret that allow caller to assume target role'
+      description: '[BETA] Request generation of key/secret that allow caller to assume target role'
       requestBody:
         required: true
         content:
@@ -14009,7 +14238,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -14024,6 +14252,7 @@ paths:
             type: string
             format: uuid
       summary: Attach a Compute instance to a Subnet
+      description: ""
       requestBody:
         required: true
         content:
@@ -14065,7 +14294,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Retrieve KMS Key details.
       parameters:
         - in: path
           required: true
@@ -14074,6 +14302,7 @@ paths:
             type: string
             format: uuid
       summary: Get KMS Key
+      description: Retrieve KMS Key details.
       operationId: get-kms-key
   /dbaas-thanos/{name}/maintenance/start:
     put:
@@ -14086,7 +14315,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -14106,7 +14334,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-task'
-      description: Check whether you can upgrade MySQL service to a newer version
       parameters:
         - in: path
           required: true
@@ -14114,6 +14341,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: ""
+      description: Check whether you can upgrade MySQL service to a newer version
       requestBody:
         required: true
         content:
@@ -14140,7 +14368,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Delete ElasticSearch logs external integration endpoint'
       parameters:
         - in: path
           required: true
@@ -14149,6 +14376,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Delete ElasticSearch logs external integration endpoint'
       operationId: delete-dbaas-external-endpoint-elasticsearch
     get:
       tags:
@@ -14160,7 +14388,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-endpoint-elasticsearch-output'
-      description: '[BETA] Get ElasticSearch Logs external integration endpoint settings'
       parameters:
         - in: path
           required: true
@@ -14169,6 +14396,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Get ElasticSearch Logs external integration endpoint settings'
       operationId: get-dbaas-external-endpoint-elasticsearch
     put:
       tags:
@@ -14180,7 +14408,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Update ElasticSearch Logs external integration endpoint'
       parameters:
         - in: path
           required: true
@@ -14189,6 +14416,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Update ElasticSearch Logs external integration endpoint'
       requestBody:
         required: true
         content:
@@ -14213,14 +14441,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
+      parameters: []
+      summary: Create Model
       description: |-
         Model files will be downloaded from Huggingface.
 
         Name must be the exact name of the model on huggingface (ex: openai/gpt-oss-120b or ggml-org/gpt-oss-120b-GGUF).
 
         If the model is under a license then you must provide a Huggingface access token for an account that signed the license agreement
-      parameters: []
-      summary: Create Model
       requestBody:
         required: true
         content:
@@ -14238,7 +14466,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/list-models-response'
-      description: List Models
       parameters:
         - in: query
           required: false
@@ -14246,6 +14473,7 @@ paths:
           schema:
             type: string
       summary: List Models
+      description: List Models
       operationId: list-models
   /dbaas-mysql/{service-name}/user:
     post:
@@ -14258,7 +14486,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -14298,9 +14525,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/dbaas-service-type'
-      description: List available service types for DBaaS
       parameters: []
       summary: DBaaS Service Types
+      description: List available service types for DBaaS
       operationId: list-dbaas-service-types
   /ai/deployment/{id}/scale:
     post:
@@ -14337,7 +14564,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Scale Deployment
       parameters:
         - in: path
           required: true
@@ -14346,6 +14572,7 @@ paths:
             type: string
             format: uuid
       summary: Scale Deployment
+      description: Scale Deployment
       requestBody:
         required: true
         content:
@@ -14364,7 +14591,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/instance-type'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -14373,6 +14599,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve Instance Type details
+      description: ""
       operationId: get-instance-type
   /dbaas-clickhouse/{name}:
     delete:
@@ -14385,7 +14612,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -14404,7 +14630,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-service-clickhouse'
-      description: null
       parameters:
         - in: path
           required: true
@@ -14423,7 +14648,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -14503,7 +14727,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -14575,13 +14798,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/instance-password'
-      description: |-
-        Reveal the password used during instance creation or the latest password reset.
-                    This is only available for VMs created against templates having the `password-enabled`
-                    property set to `true`.
-
-                    Passwords are transiently stored for at most 24 hours and intended to be retrieved shortly after
-                    creation or resets.
       parameters:
         - in: path
           required: true
@@ -14590,6 +14806,13 @@ paths:
             type: string
             format: uuid
       summary: Reveal the password used during instance creation or the latest password reset.
+      description: |-
+        Reveal the password used during instance creation or the latest password reset.
+                    This is only available for VMs created against templates having the `password-enabled`
+                    property set to `true`.
+
+                    Passwords are transiently stored for at most 24 hours and intended to be retrieved shortly after
+                    creation or resets.
       operationId: reveal-instance-password
   /sks-template/{kube-version}/{variant}:
     get:
@@ -14606,7 +14829,6 @@ paths:
                   active-template:
                     type: string
                     format: uuid
-      description: Get the active template for a given kube version and variant (standard | nvidia)
       parameters:
         - in: path
           required: true
@@ -14622,6 +14844,7 @@ paths:
               - standard
               - nvidia
       summary: ""
+      description: Get the active template for a given kube version and variant (standard | nvidia)
       operationId: get-active-nodepool-template
   /instance/{id}:resize-disk:
     put:
@@ -14634,7 +14857,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: 'This operation resizes a Compute instance''s disk volume. Note: the disk can only grow, cannot be shrunk.'
       parameters:
         - in: path
           required: true
@@ -14643,6 +14865,7 @@ paths:
             type: string
             format: uuid
       summary: Resize a Compute instance disk
+      description: 'This operation resizes a Compute instance''s disk volume. Note: the disk can only grow, cannot be shrunk.'
       requestBody:
         required: true
         content:
@@ -14677,9 +14900,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/dbaas-service-common'
-      description: List DBaaS services
       parameters: []
       summary: List DBaaS services
+      description: List DBaaS services
       operationId: list-dbaas-services
   /elastic-ip:
     post:
@@ -14692,9 +14915,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters: []
       summary: Create an Elastic IP
+      description: ""
       requestBody:
         required: true
         content:
@@ -14734,9 +14957,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/elastic-ip'
-      description: ""
       parameters: []
       summary: List Elastic IPs
+      description: ""
       operationId: list-elastic-ips
   /zone:
     get:
@@ -14754,9 +14977,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/zone'
-      description: ""
       parameters: []
       summary: List Zones
+      description: ""
       operationId: list-zones
   /instance-pool:
     get:
@@ -14774,9 +14997,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/instance-pool'
-      description: ""
       parameters: []
       summary: List Instance Pools
+      description: ""
       operationId: list-instance-pools
     post:
       tags:
@@ -14788,9 +15011,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters: []
       summary: Create an Instance Pool
+      description: ""
       requestBody:
         required: true
         content:
@@ -14941,7 +15164,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Create RSyslog external integration endpoint'
       parameters:
         - in: path
           required: true
@@ -14949,6 +15171,7 @@ paths:
           schema:
             type: string
       summary: ""
+      description: '[BETA] Create RSyslog external integration endpoint'
       requestBody:
         required: true
         content:
@@ -14970,7 +15193,6 @@ paths:
                 properties:
                   kubeconfig:
                     type: string
-      description: This operation returns a Kubeconfig file encoded in base64.
       parameters:
         - in: path
           required: true
@@ -14979,6 +15201,7 @@ paths:
             type: string
             format: uuid
       summary: Generate a new Kubeconfig file for a SKS cluster
+      description: This operation returns a Kubeconfig file encoded in base64.
       requestBody:
         required: true
         content:
@@ -15002,7 +15225,6 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/dns-domain-record'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -15011,6 +15233,7 @@ paths:
             type: string
             format: uuid
       summary: List DNS domain records
+      description: ""
       operationId: list-dns-domain-records
     post:
       tags:
@@ -15022,7 +15245,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -15031,6 +15253,7 @@ paths:
             type: string
             format: uuid
       summary: Create DNS domain record
+      description: ""
       requestBody:
         required: true
         content:
@@ -15093,9 +15316,9 @@ paths:
                 properties:
                   certificate:
                     type: string
-      description: Returns a CA Certificate required to reach a DBaaS service through a TLS-protected connection.
       parameters: []
       summary: Get DBaaS CA Certificate
+      description: Returns a CA Certificate required to reach a DBaaS service through a TLS-protected connection.
       operationId: get-dbaas-ca-certificate
   /dbaas-settings-grafana:
     get:
@@ -15124,9 +15347,9 @@ paths:
                           title:
                             type: string
                         description: Grafana configuration values
-      description: Get DBaaS Grafana settings
       parameters: []
       summary: Get DBaaS Grafana settings
+      description: Get DBaaS Grafana settings
       operationId: get-dbaas-settings-grafana
   /environmental-impact/estimate:
     post:
@@ -15165,9 +15388,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/impact-error-response'
-      description: '[BETA] Returns an estimate of the impact of a unit of usage of one or more products, e.g. the impact of using a standard medium instance for one hour in ch-gva-2'
       parameters: []
       summary: '[BETA] Get an estimate of the impact of using products'
+      description: '[BETA] Returns an estimate of the impact of a unit of usage of one or more products, e.g. the impact of using a standard medium instance for one hour in ch-gva-2'
       requestBody:
         required: true
         content:
@@ -15200,9 +15423,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/deploy-target'
-      description: ""
       parameters: []
       summary: List Deploy Targets
+      description: ""
       operationId: list-deploy-targets
   /instance-type:
     get:
@@ -15220,9 +15443,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/instance-type'
-      description: ""
       parameters: []
       summary: List Compute instance Types
+      description: ""
       operationId: list-instance-types
   /ai/deployment:
     post:
@@ -15253,9 +15476,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Deploy a model on an inference server
       parameters: []
       summary: Create Deployment
+      description: Deploy a model on an inference server
       requestBody:
         required: true
         content:
@@ -15279,9 +15502,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: List Deployments
       parameters: []
       summary: List Deployments
+      description: List Deployments
       operationId: list-deployments
   /live-balance:
     get:
@@ -15300,9 +15523,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/rate-limited'
-      description: '[BETA] Returns the live-balance of the current organization.'
       parameters: []
       summary: '[BETA] Retrieve the live-balance'
+      description: '[BETA] Returns the live-balance of the current organization.'
       operationId: get-live-balance
   /dbaas-postgres/{service-name}/database/{database-name}:
     delete:
@@ -15315,7 +15538,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -15340,7 +15562,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-clickhouse-roles'
-      description: null
       parameters:
         - in: path
           required: true
@@ -15360,7 +15581,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -15369,6 +15589,7 @@ paths:
             type: string
             format: uuid
       summary: Attach block storage volume to an instance
+      description: ""
       requestBody:
         required: true
         content:
@@ -15410,7 +15631,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Updates the description of a KMS Key. On a multi-zone key, the change is propagated to its replicas.
       parameters:
         - in: path
           required: true
@@ -15419,6 +15639,7 @@ paths:
             type: string
             format: uuid
       summary: Update KMS Key Description
+      description: Updates the description of a KMS Key. On a multi-zone key, the change is propagated to its replicas.
       requestBody:
         required: true
         content:
@@ -15448,7 +15669,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Enables a KMS Key by setting its state to "enabled". It restores the ability to fully use the KMS key for cryptographic operations and key lifecycle operations.
       parameters:
         - in: path
           required: true
@@ -15457,6 +15677,7 @@ paths:
             type: string
             format: uuid
       summary: Enable KMS Key
+      description: Enables a KMS Key by setting its state to "enabled". It restores the ability to fully use the KMS key for cryptographic operations and key lifecycle operations.
       operationId: enable-kms-key
   /dbaas-postgres/{name}/migration/stop:
     post:
@@ -15469,7 +15690,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -15489,7 +15709,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-service-kafka'
-      description: null
       parameters:
         - in: path
           required: true
@@ -15508,7 +15727,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Create a DBaaS Kafka service
       parameters:
         - in: path
           required: true
@@ -15516,6 +15734,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: Create a DBaaS Kafka service
+      description: Create a DBaaS Kafka service
       requestBody:
         required: true
         content:
@@ -15609,7 +15828,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Update a DBaaS Kafka service
       parameters:
         - in: path
           required: true
@@ -15617,6 +15835,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: Update a DBaaS Kafka service
+      description: Update a DBaaS Kafka service
       requestBody:
         required: true
         content:
@@ -15708,7 +15927,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -15728,7 +15946,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -15737,6 +15954,7 @@ paths:
             type: string
             format: uuid
       summary: Reset a compute instance password
+      description: ""
       operationId: reset-instance-password
   /dbaas-kafka/{name}/schema-registry/acl-config:
     post:
@@ -15749,7 +15967,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -15775,7 +15992,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/focus-report'
-      description: '[BETA] Returns a presigned URL for the organization''s focus report for the period'
       parameters:
         - in: path
           required: true
@@ -15783,6 +15999,7 @@ paths:
           schema:
             type: string
       summary: '[BETA] Retrieve organization focus report download URL'
+      description: '[BETA] Returns a presigned URL for the organization''s focus report for the period'
       operationId: get-focus-report
   /private-network/{id}:update-ip:
     put:
@@ -15795,7 +16012,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Private Networks are deprecated in favor of VPC.
       parameters:
         - in: path
           required: true
@@ -15804,6 +16020,7 @@ paths:
             type: string
             format: uuid
       summary: Update the IP address of an instance attached to a managed private network
+      description: Private Networks are deprecated in favor of VPC.
       requestBody:
         required: true
         content:
@@ -15841,7 +16058,6 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/list-route-entry'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -15850,6 +16066,7 @@ paths:
             type: string
             format: uuid
       summary: List VPC routes
+      description: ""
       operationId: list-vpc-routes
   /sks-cluster/{id}/nodepool/{sks-nodepool-id}:
     put:
@@ -15862,7 +16079,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -15877,6 +16093,7 @@ paths:
             type: string
             format: uuid
       summary: Update an SKS Nodepool
+      description: ""
       requestBody:
         required: true
         content:
@@ -16014,7 +16231,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/sks-nodepool'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -16029,6 +16245,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve SKS Nodepool details
+      description: ""
       operationId: get-sks-nodepool
     delete:
       tags:
@@ -16040,7 +16257,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -16055,6 +16271,7 @@ paths:
             type: string
             format: uuid
       summary: Delete an SKS Nodepool
+      description: ""
       operationId: delete-sks-nodepool
   /block-storage-snapshot/{id}:
     delete:
@@ -16067,7 +16284,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -16076,6 +16292,7 @@ paths:
             type: string
             format: uuid
       summary: Delete a block storage snapshot, data will be unrecoverable
+      description: ""
       operationId: delete-block-storage-snapshot
     put:
       tags:
@@ -16087,7 +16304,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -16096,6 +16312,7 @@ paths:
             type: string
             format: uuid
       summary: Update block storage volume snapshot
+      description: ""
       requestBody:
         required: true
         content:
@@ -16123,7 +16340,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/block-storage-snapshot'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -16132,6 +16348,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve block storage snapshot details
+      description: ""
       operationId: get-block-storage-snapshot
   /kms-key/{id}/list-key-rotations:
     get:
@@ -16153,7 +16370,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: List all the key material versions of a KMS Key.
       parameters:
         - in: path
           required: true
@@ -16162,6 +16378,7 @@ paths:
             type: string
             format: uuid
       summary: List KMS Key Rotations
+      description: List all the key material versions of a KMS Key.
       operationId: list-kms-key-rotations
   /key-store/{id}/update:
     post:
@@ -16187,7 +16404,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Updates an External Key Store with a new description, endpoint, or credentials.
       parameters:
         - in: path
           required: true
@@ -16196,6 +16412,7 @@ paths:
             type: string
             format: uuid
       summary: '[BETA] Update Key Store'
+      description: Updates an External Key Store with a new description, endpoint, or credentials.
       requestBody:
         required: true
         content:
@@ -16214,7 +16431,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -16253,7 +16469,6 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/dbaas-external-integration'
-      description: '[BETA] List all DBaaS connections between services and external endpoints'
       parameters:
         - in: path
           required: true
@@ -16261,6 +16476,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: ""
+      description: '[BETA] List all DBaaS connections between services and external endpoints'
       operationId: list-dbaas-external-integrations
   /dbaas-external-integration/{integration-id}:
     get:
@@ -16273,7 +16489,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-external-integration'
-      description: '[BETA] Get a DBaaS external integration'
       parameters:
         - in: path
           required: true
@@ -16282,6 +16497,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Get a DBaaS external integration'
       operationId: get-dbaas-external-integration
   /instance-pool/{id}:
     delete:
@@ -16294,7 +16510,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -16303,6 +16518,7 @@ paths:
             type: string
             format: uuid
       summary: Delete an Instance Pool
+      description: ""
       operationId: delete-instance-pool
     get:
       tags:
@@ -16314,7 +16530,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/instance-pool'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -16323,6 +16538,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve Instance Pool details
+      description: ""
       operationId: get-instance-pool
     put:
       tags:
@@ -16334,7 +16550,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -16343,6 +16558,7 @@ paths:
             type: string
             format: uuid
       summary: Update an Instance Pool
+      description: ""
       requestBody:
         required: true
         content:
@@ -16501,9 +16717,9 @@ paths:
                             type: string
                         title:
                           type: string
-      description: '[BETA] List available external endpoint types and their schemas for DBaaS external integrations'
       parameters: []
       summary: ""
+      description: '[BETA] List available external endpoint types and their schemas for DBaaS external integrations'
       operationId: list-dbaas-external-endpoint-types
   /ai/api-key/{id}:
     get:
@@ -16528,7 +16744,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/get-ai-api-key-response'
-      description: Get AI API key metadata
       parameters:
         - in: path
           required: true
@@ -16537,6 +16752,7 @@ paths:
             type: string
             format: uuid
       summary: '[BETA] Get AI API Key'
+      description: Get AI API key metadata
       operationId: get-ai-api-key
     put:
       tags:
@@ -16566,7 +16782,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Update the models and deployments accessible by an AI API key.
       parameters:
         - in: path
           required: true
@@ -16575,6 +16790,7 @@ paths:
             type: string
             format: uuid
       summary: '[BETA] Update AI API Key access'
+      description: Update the models and deployments accessible by an AI API key.
       requestBody:
         required: true
         content:
@@ -16598,9 +16814,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/private-network'
-      description: Private Networks are deprecated in favor of VPC.
       parameters: []
       summary: List Private Networks
+      description: Private Networks are deprecated in favor of VPC.
       operationId: list-private-networks
     post:
       tags:
@@ -16612,9 +16828,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Private Networks are deprecated in favor of VPC.
       parameters: []
       summary: Create a Private Network
+      description: Private Networks are deprecated in favor of VPC.
       requestBody:
         required: true
         content:
@@ -16663,9 +16879,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters: []
       summary: Create a VPC
+      description: ""
       requestBody:
         required: true
         content:
@@ -16703,9 +16919,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/list-vpc-entry'
-      description: ""
       parameters: []
       summary: List VPCs
+      description: ""
       operationId: list-vpcs
   /instance/{id}:start:
     put:
@@ -16718,7 +16934,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: This operation starts a virtual machine, potentially using a rescue profile if specified
       parameters:
         - in: path
           required: true
@@ -16727,6 +16942,7 @@ paths:
             type: string
             format: uuid
       summary: Start a Compute instance
+      description: This operation starts a virtual machine, potentially using a rescue profile if specified
       requestBody:
         required: true
         content:
@@ -16752,7 +16968,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -16761,6 +16976,7 @@ paths:
             type: string
             format: uuid
       summary: Enable tpm for the instance.
+      description: ""
       operationId: enable-tpm
   /organization:
     get:
@@ -16773,9 +16989,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/organization'
-      description: ""
       parameters: []
       summary: Retrieve an organization
+      description: ""
       operationId: get-organization
   /security-group/{id}:
     get:
@@ -16788,7 +17004,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/security-group'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -16797,6 +17012,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve Security Group details
+      description: ""
       operationId: get-security-group
     put:
       tags:
@@ -16808,7 +17024,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -16817,6 +17032,7 @@ paths:
             type: string
             format: uuid
       summary: Update a Security Group
+      description: ""
       requestBody:
         required: true
         content:
@@ -16844,7 +17060,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -16853,6 +17068,7 @@ paths:
             type: string
             format: uuid
       summary: Delete a Security Group
+      description: ""
       operationId: delete-security-group
   /dbaas-clickhouse/{service-name}/role/{role-uuid}:
     delete:
@@ -16865,7 +17081,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -16894,7 +17109,6 @@ paths:
                 properties:
                   cacert:
                     type: string
-      description: This operation returns the certificate for the given SKS cluster authority encoded in base64.
       parameters:
         - in: path
           required: true
@@ -16912,6 +17126,7 @@ paths:
               - aggregation
               - kubelet
       summary: Get the certificate for a SKS cluster authority
+      description: This operation returns the certificate for the given SKS cluster authority encoded in base64.
       operationId: get-sks-cluster-authority-cert
   /snapshot/{id}:export:
     post:
@@ -16924,7 +17139,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -16933,6 +17147,7 @@ paths:
             type: string
             format: uuid
       summary: Export a Snapshot
+      description: ""
       operationId: export-snapshot
   /ai/deployment/{id}:
     get:
@@ -16951,7 +17166,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/get-deployment-response'
-      description: Get Deployment details
       parameters:
         - in: path
           required: true
@@ -16960,6 +17174,7 @@ paths:
             type: string
             format: uuid
       summary: Get Deployment
+      description: Get Deployment details
       operationId: get-deployment
     patch:
       tags:
@@ -16995,7 +17210,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Update AI deployment
       parameters:
         - in: path
           required: true
@@ -17004,6 +17218,7 @@ paths:
             type: string
             format: uuid
       summary: Update Deployment
+      description: Update AI deployment
       requestBody:
         required: true
         content:
@@ -17039,7 +17254,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Delete Deployment
       parameters:
         - in: path
           required: true
@@ -17048,6 +17262,7 @@ paths:
             type: string
             format: uuid
       summary: Delete Deployment
+      description: Delete Deployment
       operationId: delete-deployment
   /dbaas-kafka/{service-name}/connect/password/reveal:
     get:
@@ -17060,7 +17275,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-user-kafka-connect-secrets'
-      description: null
       parameters:
         - in: path
           required: true
@@ -17103,7 +17317,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Enable the periodic rotation of a KMS Key.
       parameters:
         - in: path
           required: true
@@ -17112,6 +17325,7 @@ paths:
             type: string
             format: uuid
       summary: Enable Key Rotation
+      description: Enable the periodic rotation of a KMS Key.
       requestBody:
         required: true
         content:
@@ -17135,7 +17349,6 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/list-route-entry'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -17150,6 +17363,7 @@ paths:
             type: string
             format: uuid
       summary: List Subnet routes
+      description: ""
       operationId: list-routes
     post:
       tags:
@@ -17161,7 +17375,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/route'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -17176,6 +17389,7 @@ paths:
             type: string
             format: uuid
       summary: Create a route
+      description: ""
       requestBody:
         required: true
         content:
@@ -17207,7 +17421,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -17223,6 +17436,7 @@ paths:
             enum:
               - description
       summary: Reset an Elastic IP field to its default value
+      description: ""
       operationId: reset-elastic-ip-field
   /quota/{entity}:
     get:
@@ -17235,7 +17449,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/quota'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -17243,6 +17456,7 @@ paths:
           schema:
             type: string
       summary: Retrieve Resource Quota
+      description: ""
       operationId: get-quota
   /kms-key/{id}/get-public-key:
     get:
@@ -17268,7 +17482,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Retrieve the public key material of an asymmetric KMS key.
       parameters:
         - in: path
           required: true
@@ -17277,6 +17490,7 @@ paths:
             type: string
             format: uuid
       summary: Get Public Key
+      description: Retrieve the public key material of an asymmetric KMS key.
       operationId: get-public-key
   /vpc/{vpc-id}/subnet:
     get:
@@ -17294,7 +17508,6 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/list-subnet-entry'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -17303,6 +17516,7 @@ paths:
             type: string
             format: uuid
       summary: List Subnets
+      description: ""
       operationId: list-subnets
     post:
       tags:
@@ -17314,7 +17528,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Create a Subnet in a VPC. Only the `inet4` address family is generally available. The `inet6` and `dual` address families (and the `ipv6-block` field) are in private beta.
       parameters:
         - in: path
           required: true
@@ -17323,6 +17536,7 @@ paths:
             type: string
             format: uuid
       summary: Create a Subnet
+      description: Create a Subnet in a VPC. Only the `inet4` address family is generally available. The `inet6` and `dual` address families (and the `ipv6-block` field) are in private beta.
       requestBody:
         required: true
         content:
@@ -17376,7 +17590,6 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/sks-cluster-deprecated-resource'
-      description: This operation returns the deprecated resources for a given cluster
       parameters:
         - in: path
           required: true
@@ -17385,6 +17598,7 @@ paths:
             type: string
             format: uuid
       summary: Resources that are scheduled to be removed in future kubernetes releases
+      description: This operation returns the deprecated resources for a given cluster
       operationId: list-sks-cluster-deprecated-resources
   /block-storage/{id}:
     get:
@@ -17397,7 +17611,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/block-storage-volume'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -17406,6 +17619,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve block storage volume details
+      description: ""
       operationId: get-block-storage-volume
     put:
       tags:
@@ -17417,7 +17631,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -17426,6 +17639,7 @@ paths:
             type: string
             format: uuid
       summary: Update block storage volume
+      description: ""
       requestBody:
         required: true
         content:
@@ -17453,7 +17667,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -17462,6 +17675,7 @@ paths:
             type: string
             format: uuid
       summary: Delete a block storage volume, data will be unrecoverable
+      description: ""
       operationId: delete-block-storage-volume
   /dbaas-opensearch/{service-name}/user/{username}:
     delete:
@@ -17474,7 +17688,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -17499,7 +17712,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-endpoint-external-prometheus-output'
-      description: '[BETA] Get Prometheus external integration endpoint settings'
       parameters:
         - in: path
           required: true
@@ -17508,6 +17720,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Get Prometheus external integration endpoint settings'
       operationId: get-dbaas-external-endpoint-prometheus
     delete:
       tags:
@@ -17519,7 +17732,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Delete Prometheus external integration endpoint'
       parameters:
         - in: path
           required: true
@@ -17528,6 +17740,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Delete Prometheus external integration endpoint'
       operationId: delete-dbaas-external-endpoint-prometheus
     put:
       tags:
@@ -17539,7 +17752,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Update Prometheus external integration endpoint'
       parameters:
         - in: path
           required: true
@@ -17548,6 +17760,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Update Prometheus external integration endpoint'
       requestBody:
         required: true
         content:
@@ -17566,7 +17779,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -17575,6 +17787,7 @@ paths:
             type: string
             format: uuid
       summary: Create a block storage snapshot
+      description: ""
       requestBody:
         required: true
         content:
@@ -17602,7 +17815,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Private Networks are deprecated in favor of VPC.
       parameters:
         - in: path
           required: true
@@ -17611,6 +17823,7 @@ paths:
             type: string
             format: uuid
       summary: Detach a Compute instance from a Private Network
+      description: Private Networks are deprecated in favor of VPC.
       requestBody:
         required: true
         content:
@@ -17635,7 +17848,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Private Networks are deprecated in favor of VPC.
       parameters:
         - in: path
           required: true
@@ -17644,6 +17856,7 @@ paths:
             type: string
             format: uuid
       summary: Update a Private Network
+      description: Private Networks are deprecated in favor of VPC.
       requestBody:
         required: true
         content:
@@ -17689,7 +17902,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/private-network'
-      description: Private Networks are deprecated in favor of VPC.
       parameters:
         - in: path
           required: true
@@ -17698,6 +17910,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve Private Network details
+      description: Private Networks are deprecated in favor of VPC.
       operationId: get-private-network
     delete:
       tags:
@@ -17709,7 +17922,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Private Networks are deprecated in favor of VPC.
       parameters:
         - in: path
           required: true
@@ -17718,6 +17930,7 @@ paths:
             type: string
             format: uuid
       summary: Delete a Private Network
+      description: Private Networks are deprecated in favor of VPC.
       operationId: delete-private-network
   /ai/instance-type:
     get:
@@ -17730,9 +17943,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/list-ai-instance-types-response'
-      description: List available instance types with authorization status based on GPU availability
       parameters: []
       summary: List Instance Types
+      description: List available instance types with authorization status based on GPU availability
       operationId: list-ai-instance-types
   /key-store:
     post:
@@ -17758,9 +17971,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Create an External Key Store after validating the configured customer-managed XKS proxy.
       parameters: []
       summary: '[BETA] Create Key Store'
+      description: Create an External Key Store after validating the configured customer-managed XKS proxy.
       requestBody:
         required: true
         content:
@@ -17787,9 +18000,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Lists all key stores configured for an organization.
       parameters: []
       summary: '[BETA] List Key Stores'
+      description: Lists all key stores configured for an organization.
       operationId: list-key-stores
   /load-balancer/{id}/{field}:
     delete:
@@ -17802,7 +18015,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -17819,6 +18031,7 @@ paths:
               - description
               - labels
       summary: Reset a Load Balancer field to its default value
+      description: ""
       operationId: reset-load-balancer-field
   /instance/{id}:scale:
     put:
@@ -17831,7 +18044,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: 'This operation changes the Compute instance''s type. Note: the new Instance Type must be within the same family (e.g. a standard instance cannot be scaled to gpu2 or storage).'
       parameters:
         - in: path
           required: true
@@ -17840,6 +18052,7 @@ paths:
             type: string
             format: uuid
       summary: Scale a Compute instance to a new Instance Type
+      description: 'This operation changes the Compute instance''s type. Note: the new Instance Type must be within the same family (e.g. a standard instance cannot be scaled to gpu2 or storage).'
       requestBody:
         required: true
         content:
@@ -17864,7 +18077,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/iam-api-key-created'
-      description: null
       parameters: []
       summary: Create a new API key
       requestBody:
@@ -17902,7 +18114,6 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/iam-api-key'
-      description: null
       parameters: []
       summary: List API keys
       operationId: list-api-keys
@@ -17922,9 +18133,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/block-storage-snapshot'
-      description: ""
       parameters: []
       summary: List block storage snapshots
+      description: ""
       operationId: list-block-storage-snapshots
   /dns-domain:
     get:
@@ -17942,9 +18153,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/dns-domain'
-      description: ""
       parameters: []
       summary: List DNS domains
+      description: ""
       operationId: list-dns-domains
     post:
       tags:
@@ -17956,9 +18167,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters: []
       summary: Create DNS domain
+      description: ""
       requestBody:
         required: true
         content:
@@ -17982,7 +18193,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -17991,6 +18201,7 @@ paths:
             type: string
             format: uuid
       summary: Stop a Compute instance
+      description: ""
       operationId: stop-instance
   /dns-domain/{domain-id}/record/{record-id}:
     get:
@@ -18003,7 +18214,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dns-domain-record'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -18018,6 +18228,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve DNS domain record details
+      description: ""
       operationId: get-dns-domain-record
     put:
       tags:
@@ -18029,7 +18240,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -18044,6 +18254,7 @@ paths:
             type: string
             format: uuid
       summary: Update DNS domain record
+      description: ""
       requestBody:
         required: true
         content:
@@ -18080,7 +18291,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -18095,6 +18305,7 @@ paths:
             type: string
             format: uuid
       summary: Delete DNS domain record
+      description: ""
       operationId: delete-dns-domain-record
   /dbaas-kafka/{service-name}/user:
     post:
@@ -18107,7 +18318,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -18139,7 +18349,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: If no password is provided one will be generated automatically.
       parameters:
         - in: path
           required: true
@@ -18152,6 +18361,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-user-username'
       summary: Reset the credentials of a DBaaS Valkey user
+      description: If no password is provided one will be generated automatically.
       requestBody:
         required: true
         content:
@@ -18174,7 +18384,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Manage Datadog integration settings'
       parameters:
         - in: path
           required: true
@@ -18183,6 +18392,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Manage Datadog integration settings'
       requestBody:
         required: true
         content:
@@ -18206,7 +18416,6 @@ paths:
                 properties:
                   settings:
                     $ref: '#/components/schemas/dbaas-integration-settings-datadog'
-      description: '[BETA] Get Datadog integration settings'
       parameters:
         - in: path
           required: true
@@ -18215,6 +18424,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Get Datadog integration settings'
       operationId: get-dbaas-external-integration-settings-datadog
   /security-group/{id}:attach:
     put:
@@ -18227,7 +18437,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -18236,6 +18445,7 @@ paths:
             type: string
             format: uuid
       summary: Attach a Compute instance to a Security Group
+      description: ""
       requestBody:
         required: true
         content:
@@ -18260,7 +18470,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -18269,6 +18478,7 @@ paths:
             type: string
             format: uuid
       summary: Delete a Snapshot
+      description: ""
       operationId: delete-snapshot
     get:
       tags:
@@ -18280,7 +18490,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/snapshot'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -18289,6 +18498,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve Snapshot details
+      description: ""
       operationId: get-snapshot
   /kms-key/{id}/sign:
     post:
@@ -18316,7 +18526,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Signs a message or digest using a KMS key with usage `sign-verify`.
       parameters:
         - in: path
           required: true
@@ -18325,6 +18534,7 @@ paths:
             type: string
             format: uuid
       summary: Sign
+      description: Signs a message or digest using a KMS key with usage `sign-verify`.
       requestBody:
         required: true
         content:
@@ -18343,7 +18553,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -18358,6 +18567,7 @@ paths:
             type: string
             format: uuid
       summary: Scale a SKS Nodepool
+      description: ""
       requestBody:
         required: true
         content:
@@ -18401,9 +18611,9 @@ paths:
                           title:
                             type: string
                         description: mysql.conf configuration values
-      description: Get DBaaS MySQL settings
       parameters: []
       summary: Get DBaaS MySQL settings
+      description: Get DBaaS MySQL settings
       operationId: get-dbaas-settings-mysql
   /sks-cluster/{id}/upgrade-service-level:
     put:
@@ -18416,7 +18626,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -18425,6 +18634,7 @@ paths:
             type: string
             format: uuid
       summary: Upgrade a SKS cluster to pro
+      description: ""
       operationId: upgrade-sks-cluster-service-level
   /dbaas-settings-valkey:
     get:
@@ -18453,9 +18663,9 @@ paths:
                           title:
                             type: string
                         description: Valkey configuration values
-      description: Returns the default settings for Valkey.
       parameters: []
       summary: Get DBaaS Valkey settings
+      description: Returns the default settings for Valkey.
       operationId: get-dbaas-settings-valkey
   /api-key/{id}:
     delete:
@@ -18468,7 +18678,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -18487,7 +18696,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/iam-api-key'
-      description: null
       parameters:
         - in: path
           required: true
@@ -18508,7 +18716,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -18531,6 +18738,7 @@ paths:
               - description
               - label-selector
       summary: Reset a Load Balancer Service field to its default value
+      description: ""
       operationId: reset-load-balancer-service-field
   /dbaas-postgres/{service-name}/database:
     post:
@@ -18543,7 +18751,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -18602,7 +18809,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Performs an immediate rotation of the key material for a symmetric key.
       parameters:
         - in: path
           required: true
@@ -18611,6 +18817,7 @@ paths:
             type: string
             format: uuid
       summary: Rotate Key
+      description: Performs an immediate rotation of the key material for a symmetric key.
       operationId: rotate-kms-key
   /key-store/{id}/connect:
     post:
@@ -18636,7 +18843,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Connects an External Key Store once its customer-managed XKS proxy passes a health check, then resumes periodic proxy health checks and lets keys backed by this store be used for cryptographic operations.
       parameters:
         - in: path
           required: true
@@ -18645,6 +18851,7 @@ paths:
             type: string
             format: uuid
       summary: '[BETA] Connect Key Store'
+      description: Connects an External Key Store once its customer-managed XKS proxy passes a health check, then resumes periodic proxy health checks and lets keys backed by this store be used for cryptographic operations.
       operationId: connect-key-store
   /dbaas-settings-thanos:
     get:
@@ -18673,9 +18880,9 @@ paths:
                           title:
                             type: string
                         description: Thanos configuration values
-      description: Get DBaaS Thanos settings
       parameters: []
       summary: Get DBaaS Thanos settings
+      description: Get DBaaS Thanos settings
       operationId: get-dbaas-settings-thanos
   /security-group/{id}/rules:
     post:
@@ -18688,7 +18895,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -18697,6 +18903,7 @@ paths:
             type: string
             format: uuid
       summary: Create a Security Group rule
+      description: ""
       requestBody:
         required: true
         content:
@@ -18800,7 +19007,6 @@ paths:
                           title:
                             type: string
                         description: ClickHouse configuration values
-      description: null
       parameters: []
       summary: '[BETA] Get DBaaS ClickHouse settings'
       operationId: get-dbaas-settings-clickhouse
@@ -18815,7 +19021,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -18852,9 +19057,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/dbaas-integration-type'
-      description: '[BETA] Get DBaaS integration types'
       parameters: []
       summary: ""
+      description: '[BETA] Get DBaaS integration types'
       operationId: list-dbaas-integration-types
   /env-impact/{period}:
     get:
@@ -18872,7 +19077,6 @@ paths:
                     type: string
                     description: Explains that the endpoint was removed
                 description: Endpoint removed
-      description: '[REMOVED] This endpoint is no longer available: it always returns 410 Gone with a message. Use get-impact-report endpoint instead.'
       parameters:
         - in: path
           required: true
@@ -18880,6 +19084,7 @@ paths:
           schema:
             type: string
       summary: '[REMOVED] use get-impact-report endpoint'
+      description: '[REMOVED] This endpoint is no longer available: it always returns 410 Gone with a message. Use get-impact-report endpoint instead.'
       operationId: get-env-impact
   /dbaas-postgres/{service-name}/user/{username}:
     delete:
@@ -18892,7 +19097,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -18917,7 +19121,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -18926,6 +19129,7 @@ paths:
             type: string
             format: uuid
       summary: Set instance destruction protection
+      description: ""
       operationId: add-instance-protection
   /dbaas-postgres/{service-name}/user/{username}/allow-replication:
     put:
@@ -18938,7 +19142,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-postgres-users'
-      description: null
       parameters:
         - in: path
           required: true
@@ -18972,7 +19175,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -18981,6 +19183,7 @@ paths:
             type: string
             format: uuid
       summary: Update IAM Role
+      description: ""
       requestBody:
         required: true
         content:
@@ -19025,7 +19228,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/iam-role'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -19034,6 +19236,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve IAM Role
+      description: ""
       operationId: get-iam-role
     delete:
       tags:
@@ -19045,7 +19248,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -19054,6 +19256,7 @@ paths:
             type: string
             format: uuid
       summary: Delete IAM Role
+      description: ""
       operationId: delete-iam-role
   /instance/{id}/{field}:
     delete:
@@ -19066,7 +19269,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -19082,6 +19284,7 @@ paths:
             enum:
               - labels
       summary: Reset Instance field
+      description: ""
       operationId: reset-instance-field
   /instance-pool/{id}/{field}:
     delete:
@@ -19094,7 +19297,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -19121,6 +19323,7 @@ paths:
               - vpc
               - ip-forwarding
       summary: Reset an Instance Pool field to its default value
+      description: ""
       operationId: reset-instance-pool-field
   /instance/{id}:remove-protection:
     put:
@@ -19133,7 +19336,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -19142,6 +19344,7 @@ paths:
             type: string
             format: uuid
       summary: Remove instance destruction protection
+      description: ""
       operationId: remove-instance-protection
   /dbaas-kafka/{name}/topic/acl-config:
     post:
@@ -19154,7 +19357,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -19185,9 +19387,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/snapshot'
-      description: ""
       parameters: []
       summary: List Snapshots
+      description: ""
       operationId: list-snapshots
   /key-store/{id}:
     delete:
@@ -19213,7 +19415,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Deletes an External Key Store when no KMS keys reference it.
       parameters:
         - in: path
           required: true
@@ -19222,6 +19423,7 @@ paths:
             type: string
             format: uuid
       summary: '[BETA] Delete Key Store'
+      description: Deletes an External Key Store when no KMS keys reference it.
       operationId: delete-key-store
     get:
       tags:
@@ -19244,7 +19446,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Fetch an External Key Store including its latest XKS health observation when available.
       parameters:
         - in: path
           required: true
@@ -19253,6 +19454,7 @@ paths:
             type: string
             format: uuid
       summary: '[BETA] Get Key Store'
+      description: Fetch an External Key Store including its latest XKS health observation when available.
       operationId: get-key-store
   /operation/{id}:
     get:
@@ -19265,7 +19467,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -19274,6 +19475,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve Operation details
+      description: ""
       operationId: get-operation
   /dns-domain/{id}/zone:
     get:
@@ -19289,7 +19491,6 @@ paths:
                 properties:
                   zone-file:
                     type: string
-      description: ""
       parameters:
         - in: path
           required: true
@@ -19298,6 +19499,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve DNS domain zone file
+      description: ""
       operationId: get-dns-domain-zone-file
   /dbaas-external-endpoint-opensearch/{name}:
     post:
@@ -19310,7 +19512,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Create OpenSearch Logs external integration endpoint'
       parameters:
         - in: path
           required: true
@@ -19318,6 +19519,7 @@ paths:
           schema:
             type: string
       summary: ""
+      description: '[BETA] Create OpenSearch Logs external integration endpoint'
       requestBody:
         required: true
         content:
@@ -19336,7 +19538,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -19361,7 +19562,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -19370,6 +19570,7 @@ paths:
             type: string
             format: uuid
       summary: Remove an external source from a Security Group
+      description: ""
       requestBody:
         required: true
         content:
@@ -19394,9 +19595,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/iam-policy'
-      description: ""
       parameters: []
       summary: Retrieve IAM Organization Policy
+      description: ""
       operationId: get-iam-organization-policy
     put:
       tags:
@@ -19408,9 +19609,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters: []
       summary: Update IAM Organization Policy
+      description: ""
       requestBody:
         required: true
         content:
@@ -19429,7 +19630,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-service-logs'
-      description: Get logs of DBaaS service
       parameters:
         - in: path
           required: true
@@ -19437,6 +19637,7 @@ paths:
           schema:
             type: string
       summary: Get logs of DBaaS service
+      description: Get logs of DBaaS service
       requestBody:
         required: true
         content:
@@ -19493,7 +19694,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Decrypts a ciphertext.
       parameters:
         - in: path
           required: true
@@ -19502,6 +19702,7 @@ paths:
             type: string
             format: uuid
       summary: Decrypt
+      description: Decrypts a ciphertext.
       requestBody:
         required: true
         content:
@@ -19520,7 +19721,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -19529,6 +19729,7 @@ paths:
             type: string
             format: uuid
       summary: Delete a Template
+      description: ""
       operationId: delete-template
     post:
       tags:
@@ -19540,7 +19741,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -19549,6 +19749,7 @@ paths:
             type: string
             format: uuid
       summary: Copy a Template from a zone to another
+      description: ""
       requestBody:
         required: true
         content:
@@ -19572,7 +19773,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -19581,6 +19781,7 @@ paths:
             type: string
             format: uuid
       summary: Update template attributes
+      description: ""
       requestBody:
         required: true
         content:
@@ -19608,7 +19809,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/template'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -19617,6 +19817,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve Template details
+      description: ""
       operationId: get-template
   /dbaas-postgres/{name}/maintenance/start:
     put:
@@ -19629,7 +19830,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -19649,7 +19849,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-user-grafana-secrets'
-      description: null
       parameters:
         - in: path
           required: true
@@ -19674,7 +19873,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -19704,7 +19902,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -19725,7 +19922,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -19734,6 +19930,7 @@ paths:
             type: string
             format: uuid
       summary: Update/Create the PTR DNS record for an instance
+      description: ""
       requestBody:
         required: true
         content:
@@ -19756,7 +19953,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/reverse-dns-record'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -19765,6 +19961,7 @@ paths:
             type: string
             format: uuid
       summary: Query the PTR DNS records for an instance
+      description: ""
       operationId: get-reverse-dns-instance
     delete:
       tags:
@@ -19776,7 +19973,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -19785,6 +19981,7 @@ paths:
             type: string
             format: uuid
       summary: Delete the PTR DNS record for an instance
+      description: ""
       operationId: delete-reverse-dns-instance
   /instance-pool/{id}:evict:
     put:
@@ -19797,7 +19994,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: This operation evicts the specified Compute instances member from the Instance Pool, shrinking it to `&lt;current pool size&gt; - &lt;# evicted members&gt;`.
       parameters:
         - in: path
           required: true
@@ -19806,6 +20002,7 @@ paths:
             type: string
             format: uuid
       summary: Evict Instance Pool members
+      description: This operation evicts the specified Compute instances member from the Instance Pool, shrinking it to `&lt;current pool size&gt; - &lt;# evicted members&gt;`.
       requestBody:
         required: true
         content:
@@ -19830,7 +20027,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -19839,6 +20035,7 @@ paths:
             type: string
             format: uuid
       summary: Rotate Exoscale CSI credentials
+      description: ""
       operationId: rotate-sks-csi-credentials
   /dbaas-grafana/{service-name}/user/{username}/password/reset:
     put:
@@ -19851,7 +20048,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: If no password is provided one will be generated automatically.
       parameters:
         - in: path
           required: true
@@ -19864,6 +20060,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-user-username'
       summary: Reset the credentials of a DBaaS Grafana user
+      description: If no password is provided one will be generated automatically.
       requestBody:
         required: true
         content:
@@ -19886,7 +20083,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-user-clickhouse-secrets'
-      description: null
       parameters:
         - in: path
           required: true
@@ -19921,7 +20117,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -19930,6 +20125,7 @@ paths:
             type: string
             format: uuid
       summary: Detach a Compute instance from a Security Group
+      description: ""
       requestBody:
         required: true
         content:
@@ -19954,7 +20150,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-clickhouse-acl-config'
-      description: null
       parameters:
         - in: path
           required: true
@@ -19974,7 +20169,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-clickhouse-users'
-      description: null
       parameters:
         - in: path
           required: true
@@ -19993,7 +20187,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-user-clickhouse-secrets'
-      description: null
       parameters:
         - in: path
           required: true
@@ -20033,7 +20226,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: This operation evicts the specified Compute instances member from the Nodepool, shrinking it to `&lt;current nodepool size&gt; - &lt;# evicted members&gt;`.
       parameters:
         - in: path
           required: true
@@ -20048,6 +20240,7 @@ paths:
             type: string
             format: uuid
       summary: Evict Nodepool members
+      description: This operation evicts the specified Compute instances member from the Nodepool, shrinking it to `&lt;current nodepool size&gt; - &lt;# evicted members&gt;`.
       requestBody:
         required: true
         content:
@@ -20073,7 +20266,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -20106,7 +20298,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -20144,7 +20335,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Disables a KMS Key by setting its state to "disabled". This prevents the use of the KMS key for cryptographic and key lifecycle operations.
       parameters:
         - in: path
           required: true
@@ -20153,6 +20343,7 @@ paths:
             type: string
             format: uuid
       summary: Disable KMS Key
+      description: Disables a KMS Key by setting its state to "disabled". This prevents the use of the KMS key for cryptographic and key lifecycle operations.
       operationId: disable-kms-key
   /dbaas-kafka/{name}/schema-registry/acl-config/{acl-id}:
     delete:
@@ -20165,7 +20356,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -20190,7 +20380,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -20199,6 +20388,7 @@ paths:
             type: string
             format: uuid
       summary: Delete DNS Domain
+      description: ""
       operationId: delete-dns-domain
     get:
       tags:
@@ -20210,7 +20400,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dns-domain'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -20219,6 +20408,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve DNS domain details
+      description: ""
       operationId: get-dns-domain
   /block-storage/{id}:resize-volume:
     put:
@@ -20231,7 +20421,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/block-storage-volume'
-      description: 'This operation resizes a Block storage volume. Note: the volume can only grow, cannot be shrunk. Only detached volumes or volumes attached to stopped instances can be resized.'
       parameters:
         - in: path
           required: true
@@ -20240,6 +20429,7 @@ paths:
             type: string
             format: uuid
       summary: Resize a block storage volume
+      description: 'This operation resizes a Block storage volume. Note: the volume can only grow, cannot be shrunk. Only detached volumes or volumes attached to stopped instances can be resized.'
       requestBody:
         required: true
         content:
@@ -20267,7 +20457,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -20292,7 +20481,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-service-type'
-      description: Get a DBaaS service type
       parameters:
         - in: path
           required: true
@@ -20300,6 +20488,7 @@ paths:
           schema:
             type: string
       summary: Get a DBaaS service type
+      description: Get a DBaaS service type
       operationId: get-dbaas-service-type
   /security-group/{id}:add-source:
     put:
@@ -20312,7 +20501,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -20321,6 +20509,7 @@ paths:
             type: string
             format: uuid
       summary: Add an external source as a member of a Security Group
+      description: ""
       requestBody:
         required: true
         content:
@@ -20345,7 +20534,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Create DataDog external integration endpoint'
       parameters:
         - in: path
           required: true
@@ -20353,6 +20541,7 @@ paths:
           schema:
             type: string
       summary: ""
+      description: '[BETA] Create DataDog external integration endpoint'
       requestBody:
         required: true
         content:
@@ -20371,7 +20560,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -20391,7 +20579,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: If no password is provided one will be generated automatically.
       parameters:
         - in: path
           required: true
@@ -20404,6 +20591,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-user-username'
       summary: Reset the credentials of a DBaaS OpenSearch user
+      description: If no password is provided one will be generated automatically.
       requestBody:
         required: true
         content:
@@ -20444,7 +20632,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Delete Model
       parameters:
         - in: path
           required: true
@@ -20453,6 +20640,7 @@ paths:
             type: string
             format: uuid
       summary: Delete Model
+      description: Delete Model
       operationId: delete-model
     get:
       tags:
@@ -20470,7 +20658,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/get-model-response'
-      description: Get Model details
       parameters:
         - in: path
           required: true
@@ -20479,6 +20666,7 @@ paths:
             type: string
             format: uuid
       summary: Get Model
+      description: Get Model details
       operationId: get-model
   /sos-buckets-usage:
     get:
@@ -20496,9 +20684,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/sos-bucket-usage'
-      description: ""
       parameters: []
       summary: List SOS Buckets Usage
+      description: ""
       operationId: list-sos-buckets-usage
   /instance/{id}:reset:
     put:
@@ -20511,7 +20699,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: 'This operation re-installs a Compute instance to a base template. If target template is provided it will be used to recreated instance from. Warning: the operation wipes all data stored on the disk.'
       parameters:
         - in: path
           required: true
@@ -20520,6 +20707,7 @@ paths:
             type: string
             format: uuid
       summary: Reset a Compute instance to a base/target template
+      description: 'This operation re-installs a Compute instance to a base template. If target template is provided it will be used to recreated instance from. Warning: the operation wipes all data stored on the disk.'
       requestBody:
         required: true
         content:
@@ -20550,7 +20738,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-user-mysql-secrets'
-      description: null
       parameters:
         - in: path
           required: true
@@ -20575,7 +20762,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -20583,6 +20769,7 @@ paths:
           schema:
             type: string
       summary: Delete a SSH key
+      description: ""
       operationId: delete-ssh-key
     get:
       tags:
@@ -20594,7 +20781,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ssh-key'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -20602,6 +20788,7 @@ paths:
           schema:
             type: string
       summary: Retrieve SSH key details
+      description: ""
       operationId: get-ssh-key
   /dbaas-service-metrics/{service-name}:
     post:
@@ -20617,7 +20804,6 @@ paths:
                 properties:
                   metrics:
                     type: object
-      description: Get metrics of DBaaS service
       parameters:
         - in: path
           required: true
@@ -20625,6 +20811,7 @@ paths:
           schema:
             type: string
       summary: Get metrics of DBaaS service
+      description: Get metrics of DBaaS service
       requestBody:
         required: true
         content:
@@ -20653,7 +20840,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/deploy-target'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -20662,6 +20848,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve Deploy Target details
+      description: ""
       operationId: get-deploy-target
   /elastic-ip/{id}:detach:
     put:
@@ -20674,7 +20861,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -20683,6 +20869,7 @@ paths:
             type: string
             format: uuid
       summary: Detach a Compute instance from an Elastic IP
+      description: ""
       requestBody:
         required: true
         content:
@@ -20707,7 +20894,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -20727,7 +20913,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-user-kafka-secrets'
-      description: null
       parameters:
         - in: path
           required: true
@@ -20748,7 +20933,6 @@ paths:
       responses:
         "204":
           description: "204"
-      description: ""
       parameters:
         - in: path
           required: true
@@ -20769,6 +20953,7 @@ paths:
             type: string
             format: uuid
       summary: Delete a route
+      description: ""
       operationId: delete-route
   /kms-key/{id}/encrypt:
     post:
@@ -20802,7 +20987,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Encrypts a plaintext.
       parameters:
         - in: path
           required: true
@@ -20811,6 +20995,7 @@ paths:
             type: string
             format: uuid
       summary: Encrypt
+      description: Encrypts a plaintext.
       requestBody:
         required: true
         content:
@@ -20829,7 +21014,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Create a DBaaS task to check migration
       parameters:
         - in: path
           required: true
@@ -20837,6 +21021,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: ""
+      description: Create a DBaaS task to check migration
       requestBody:
         required: true
         content:
@@ -20871,7 +21056,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Delete DataDog external integration endpoint'
       parameters:
         - in: path
           required: true
@@ -20880,6 +21064,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Delete DataDog external integration endpoint'
       operationId: delete-dbaas-external-endpoint-datadog
     get:
       tags:
@@ -20891,7 +21076,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-external-endpoint-datadog-output'
-      description: '[BETA] Get DataDog external endpoint settings'
       parameters:
         - in: path
           required: true
@@ -20900,6 +21084,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Get DataDog external endpoint settings'
       operationId: get-dbaas-external-endpoint-datadog
     put:
       tags:
@@ -20911,7 +21096,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Update DataDog external integration endpoint'
       parameters:
         - in: path
           required: true
@@ -20920,6 +21104,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Update DataDog external integration endpoint'
       requestBody:
         required: true
         content:
@@ -20938,7 +21123,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -20947,6 +21131,7 @@ paths:
             type: string
             format: uuid
       summary: Add a Load Balancer Service
+      description: ""
       requestBody:
         required: true
         content:
@@ -21025,9 +21210,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/ssh-key'
-      description: ""
       parameters: []
       summary: List SSH keys
+      description: ""
       operationId: list-ssh-keys
     post:
       tags:
@@ -21039,9 +21224,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters: []
       summary: Import SSH key
+      description: ""
       requestBody:
         required: true
         content:
@@ -21072,7 +21257,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -21081,6 +21265,7 @@ paths:
             type: string
             format: uuid
       summary: Promote a Snapshot to a Template
+      description: ""
       requestBody:
         required: true
         content:
@@ -21122,7 +21307,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-user-clickhouse-secrets'
-      description: null
       parameters:
         - in: path
           required: true
@@ -21147,9 +21331,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters: []
       summary: Create an SKS cluster
+      description: ""
       requestBody:
         required: true
         content:
@@ -21250,9 +21434,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/sks-cluster'
-      description: ""
       parameters: []
       summary: List SKS clusters
+      description: ""
       operationId: list-sks-clusters
   /block-storage/{id}:detach:
     put:
@@ -21265,7 +21449,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -21274,6 +21457,7 @@ paths:
             type: string
             format: uuid
       summary: Detach block storage volume
+      description: ""
       operationId: detach-block-storage-volume
   /dbaas-external-endpoint-prometheus/{name}:
     post:
@@ -21286,7 +21470,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Create Prometheus external integration endpoint'
       parameters:
         - in: path
           required: true
@@ -21294,6 +21477,7 @@ paths:
           schema:
             type: string
       summary: ""
+      description: '[BETA] Create Prometheus external integration endpoint'
       requestBody:
         required: true
         content:
@@ -21319,7 +21503,6 @@ paths:
                     type: string
                   path:
                     type: string
-      description: ""
       parameters:
         - in: path
           required: true
@@ -21328,6 +21511,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve signed url valid for 60 seconds to connect via console-proxy websocket to VM VNC console.
+      description: ""
       operationId: get-console-proxy-url
   /dbaas-integration/{id}:
     delete:
@@ -21340,7 +21524,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Delete a DBaaS Integration'
       parameters:
         - in: path
           required: true
@@ -21349,6 +21532,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Delete a DBaaS Integration'
       operationId: delete-dbaas-integration
     put:
       tags:
@@ -21360,7 +21544,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Update an existing DBaaS integration'
       parameters:
         - in: path
           required: true
@@ -21369,6 +21552,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Update an existing DBaaS integration'
       requestBody:
         required: true
         content:
@@ -21392,7 +21576,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-integration'
-      description: '[BETA] Get a DBaaS Integration'
       parameters:
         - in: path
           required: true
@@ -21401,6 +21584,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Get a DBaaS Integration'
       operationId: get-dbaas-integration
   /elastic-ip/{id}:attach:
     put:
@@ -21413,7 +21597,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -21422,6 +21605,7 @@ paths:
             type: string
             format: uuid
       summary: Attach a Compute instance to an Elastic IP
+      description: ""
       requestBody:
         required: true
         content:
@@ -21446,7 +21630,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -21455,6 +21638,7 @@ paths:
             type: string
             format: uuid
       summary: Delete an SKS cluster
+      description: ""
       operationId: delete-sks-cluster
     get:
       tags:
@@ -21466,7 +21650,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/sks-cluster'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -21475,6 +21658,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve SKS cluster details
+      description: ""
       operationId: get-sks-cluster
     put:
       tags:
@@ -21486,7 +21670,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -21495,6 +21678,7 @@ paths:
             type: string
             format: uuid
       summary: Update an SKS cluster
+      description: ""
       requestBody:
         required: true
         content:
@@ -21574,9 +21758,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/quota'
-      description: ""
       parameters: []
       summary: List Organization Quotas
+      description: ""
       operationId: list-quotas
   /dbaas-integration-settings/{integration-type}/{source-type}/{dest-type}:
     get:
@@ -21602,7 +21786,6 @@ paths:
                       title:
                         type: string
                     description: The JSON schema representing the settings for the given integration type, source, and destination service types.
-      description: '[BETA] Get DBaaS integration settings'
       parameters:
         - in: path
           required: true
@@ -21620,6 +21803,7 @@ paths:
           schema:
             type: string
       summary: ""
+      description: '[BETA] Get DBaaS integration settings'
       operationId: list-dbaas-integration-settings
   /dbaas-thanos/{service-name}/user/{username}/password/reveal:
     get:
@@ -21632,7 +21816,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-user-thanos-secrets'
-      description: null
       parameters:
         - in: path
           required: true
@@ -21657,7 +21840,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -21735,9 +21917,9 @@ paths:
                           title:
                             type: string
                         description: TimescaleDB extension configuration values
-      description: Get DBaaS PostgreSQL settings
       parameters: []
       summary: Get DBaaS PostgreSQL settings
+      description: Get DBaaS PostgreSQL settings
       operationId: get-dbaas-settings-pg
   /elastic-ip/{id}:
     put:
@@ -21750,7 +21932,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -21759,6 +21940,7 @@ paths:
             type: string
             format: uuid
       summary: Update an Elastic IP
+      description: ""
       requestBody:
         required: true
         content:
@@ -21787,7 +21969,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/elastic-ip'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -21796,6 +21977,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve Elastic IP details
+      description: ""
       operationId: get-elastic-ip
     delete:
       tags:
@@ -21807,7 +21989,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -21816,6 +21997,7 @@ paths:
             type: string
             format: uuid
       summary: Delete an Elastic IP
+      description: ""
       operationId: delete-elastic-ip
   /sks-cluster/{id}/inspection:
     get:
@@ -21829,7 +22011,6 @@ paths:
               schema:
                 type: object
                 additionalProperties: {}
-      description: Helps troubleshoot common problems when deploying a kubernetes cluster. Inspections run every couple of minutes.
       parameters:
         - in: path
           required: true
@@ -21838,6 +22019,7 @@ paths:
             type: string
             format: uuid
       summary: Get the latest inspection result
+      description: Helps troubleshoot common problems when deploying a kubernetes cluster. Inspections run every couple of minutes.
       operationId: get-sks-cluster-inspection
   /dbaas-valkey/{name}:
     delete:
@@ -21850,7 +22032,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -21869,7 +22050,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-service-valkey'
-      description: Get a DBaaS Valkey service
       parameters:
         - in: path
           required: true
@@ -21877,6 +22057,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: ""
+      description: Get a DBaaS Valkey service
       operationId: get-dbaas-service-valkey
     post:
       tags:
@@ -21888,7 +22069,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Create a DBaaS Valkey service
       parameters:
         - in: path
           required: true
@@ -21896,6 +22076,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: Create a DBaaS Valkey service
+      description: Create a DBaaS Valkey service
       requestBody:
         required: true
         content:
@@ -22014,7 +22195,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Update a DBaaS Valkey service
       parameters:
         - in: path
           required: true
@@ -22022,6 +22202,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: ""
+      description: Update a DBaaS Valkey service
       requestBody:
         required: true
         content:
@@ -22132,7 +22313,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -22141,6 +22321,7 @@ paths:
             type: string
             format: uuid
       summary: Delete a Compute instance
+      description: ""
       operationId: delete-instance
     put:
       tags:
@@ -22152,7 +22333,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -22161,6 +22341,7 @@ paths:
             type: string
             format: uuid
       summary: Update a Compute instance
+      description: ""
       requestBody:
         required: true
         content:
@@ -22199,7 +22380,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/instance'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -22208,6 +22388,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve Compute instance details
+      description: ""
       operationId: get-instance
   /dbaas-mysql/{name}/migration/stop:
     post:
@@ -22220,7 +22401,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -22236,7 +22416,6 @@ paths:
       responses:
         "204":
           description: "204"
-      description: ""
       parameters:
         - in: path
           required: true
@@ -22251,6 +22430,7 @@ paths:
             type: string
             format: uuid
       summary: Delete a Subnet
+      description: ""
       operationId: delete-subnet
     put:
       tags:
@@ -22262,7 +22442,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/subnet'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -22277,6 +22456,7 @@ paths:
             type: string
             format: uuid
       summary: Update a Subnet
+      description: ""
       requestBody:
         required: true
         content:
@@ -22307,7 +22487,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/subnet'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -22322,6 +22501,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve Subnet details
+      description: ""
       operationId: get-subnet
   /dbaas-external-endpoints:
     get:
@@ -22339,9 +22519,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/dbaas-external-endpoint'
-      description: '[BETA] List available external endpoints for integrations'
       parameters: []
       summary: ""
+      description: '[BETA] List available external endpoints for integrations'
       operationId: list-dbaas-external-endpoints
   /dbaas-kafka/{name}/maintenance/start:
     put:
@@ -22354,7 +22534,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -22374,7 +22553,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -22383,6 +22561,7 @@ paths:
             type: string
             format: uuid
       summary: Rotate Exoscale CCM credentials
+      description: ""
       operationId: rotate-sks-ccm-credentials
   /dbaas-postgres/{service-name}/connection-pool/{connection-pool-name}:
     put:
@@ -22395,7 +22574,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -22408,6 +22586,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-pg-pool-name'
       summary: Update a DBaaS PostgreSQL connection pool
+      description: ""
       requestBody:
         required: true
         content:
@@ -22438,7 +22617,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -22451,6 +22629,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-pg-pool-name'
       summary: Delete a DBaaS PostgreSQL connection pool
+      description: ""
       operationId: delete-dbaas-pg-connection-pool
   /kms-key:
     post:
@@ -22482,9 +22661,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Create a customer-managed unique KMS Key in your organization. A KMS Key is a logical representation of a cryptographic key material. It also includes metadata such as a UUID, a name and its state.
       parameters: []
       summary: Create KMS Key
+      description: Create a customer-managed unique KMS Key in your organization. A KMS Key is a logical representation of a cryptographic key material. It also includes metadata such as a UUID, a name and its state.
       requestBody:
         required: true
         content:
@@ -22511,9 +22690,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Lists all KMS Keys in your organization in a given zone.
       parameters: []
       summary: List KMS Keys
+      description: Lists all KMS Keys in your organization in a given zone.
       operationId: list-kms-keys
   /dbaas-thanos/{name}:
     get:
@@ -22526,7 +22705,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-service-thanos'
-      description: Get a DBaaS Thanos service
       parameters:
         - in: path
           required: true
@@ -22534,6 +22712,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: ""
+      description: Get a DBaaS Thanos service
       operationId: get-dbaas-service-thanos
     post:
       tags:
@@ -22545,7 +22724,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Create a DBaaS Thanos service
       parameters:
         - in: path
           required: true
@@ -22553,6 +22731,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: Create a DBaaS Thanos service
+      description: Create a DBaaS Thanos service
       requestBody:
         required: true
         content:
@@ -22614,7 +22793,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Update a DBaaS Thanos service
       parameters:
         - in: path
           required: true
@@ -22622,6 +22800,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: ""
+      description: Update a DBaaS Thanos service
       requestBody:
         required: true
         content:
@@ -22681,7 +22860,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -22701,7 +22879,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -22710,6 +22887,7 @@ paths:
             type: string
             format: uuid
       summary: Update IAM Role Policy
+      description: ""
       requestBody:
         required: true
         content:
@@ -22728,7 +22906,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-migration-status'
-      description: Get a DBaaS migration status
       parameters:
         - in: path
           required: true
@@ -22736,6 +22913,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: Get a DBaaS migration status
+      description: Get a DBaaS migration status
       operationId: get-dbaas-migration-status
   /dbaas-mysql/{service-name}/user/{username}:
     delete:
@@ -22748,7 +22926,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -22776,7 +22953,6 @@ paths:
                 properties:
                   nodepool:
                     type: string
-      description: ""
       parameters:
         - in: path
           required: true
@@ -22785,6 +22961,7 @@ paths:
             type: string
             format: uuid
       summary: Generate a Karpenter NodePool manifest with minimal configuration for an SKS cluster
+      description: ""
       operationId: generate-sks-karpenter-nodepool
   /load-balancer/{id}:
     put:
@@ -22797,7 +22974,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -22806,6 +22982,7 @@ paths:
             type: string
             format: uuid
       summary: Update a Load Balancer
+      description: ""
       requestBody:
         required: true
         content:
@@ -22838,7 +23015,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -22847,6 +23023,7 @@ paths:
             type: string
             format: uuid
       summary: Delete a Load Balancer
+      description: ""
       operationId: delete-load-balancer
     get:
       tags:
@@ -22858,7 +23035,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/load-balancer'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -22867,6 +23043,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve Load Balancer details
+      description: ""
       operationId: get-load-balancer
   /dbaas-service/{name}:
     delete:
@@ -22879,7 +23056,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Delete a DBaaS service
       parameters:
         - in: path
           required: true
@@ -22887,6 +23063,7 @@ paths:
           schema:
             type: string
       summary: Delete a DBaaS service
+      description: Delete a DBaaS service
       operationId: delete-dbaas-service
   /vpc/{vpc-id}/subnet/{subnet-id}/detach:
     put:
@@ -22899,7 +23076,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -22914,6 +23090,7 @@ paths:
             type: string
             format: uuid
       summary: Detach a Compute instance from a Subnet
+      description: ""
       requestBody:
         required: true
         content:
@@ -22938,7 +23115,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -22975,7 +23151,6 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/template'
-      description: ""
       parameters:
         - in: query
           required: false
@@ -22991,6 +23166,7 @@ paths:
           schema:
             type: string
       summary: List Templates
+      description: ""
       operationId: list-templates
     post:
       tags:
@@ -23002,9 +23178,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters: []
       summary: Register a Template
+      description: ""
       requestBody:
         required: true
         content:
@@ -23088,7 +23264,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -23097,6 +23272,7 @@ paths:
             type: string
             format: uuid
       summary: Reboot a Compute instance
+      description: ""
       operationId: reboot-instance
   /environmental-impact/report:
     get:
@@ -23121,7 +23297,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/impact-error-response'
-      description: '[BETA] Returns a breakdown of the impact of your organization''s usage over the given period'
       parameters:
         - in: query
           required: false
@@ -23134,6 +23309,7 @@ paths:
           schema:
             type: string
       summary: '[BETA] Get an environmental impact report'
+      description: '[BETA] Returns a breakdown of the impact of your organization''s usage over the given period'
       operationId: get-impact-report
   /dbaas-settings-kafka:
     get:
@@ -23198,9 +23374,9 @@ paths:
                           title:
                             type: string
                         description: Schema Registry configuration
-      description: Get DBaaS Kafka settings
       parameters: []
       summary: Get DBaaS Kafka settings
+      description: Get DBaaS Kafka settings
       operationId: get-dbaas-settings-kafka
   /dbaas-postgres/{service-name}/user/{username}/password/reveal:
     get:
@@ -23213,7 +23389,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-user-postgres-secrets'
-      description: null
       parameters:
         - in: path
           required: true
@@ -23238,9 +23413,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters: []
       summary: Reset IAM Organization Policy
+      description: ""
       operationId: reset-iam-organization-policy
   /dbaas-settings-opensearch:
     get:
@@ -23269,9 +23444,9 @@ paths:
                           title:
                             type: string
                         description: OpenSearch configuration values
-      description: Get DBaaS OpenSearch settings
       parameters: []
       summary: Get DBaaS OpenSearch settings
+      description: Get DBaaS OpenSearch settings
       operationId: get-dbaas-settings-opensearch
   /dbaas-external-endpoint/{source-service-name}/attach:
     put:
@@ -23284,7 +23459,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Create a new DBaaS connection between a DBaaS service and an external service'
       parameters:
         - in: path
           required: true
@@ -23292,6 +23466,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: ""
+      description: '[BETA] Create a new DBaaS connection between a DBaaS service and an external service'
       requestBody:
         required: true
         content:
@@ -23336,7 +23511,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Schedules a KMS key for deletion after a delay. You can specify a delay of 7-30 days.
       parameters:
         - in: path
           required: true
@@ -23345,6 +23519,7 @@ paths:
             type: string
             format: uuid
       summary: Schedule KMS Key Deletion
+      description: Schedules a KMS key for deletion after a delay. You can specify a delay of 7-30 days.
       requestBody:
         required: true
         content:
@@ -23363,7 +23538,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -23382,7 +23556,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-service-grafana'
-      description: null
       parameters:
         - in: path
           required: true
@@ -23401,7 +23574,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -23468,7 +23640,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Create a DBaaS Grafana service
       parameters:
         - in: path
           required: true
@@ -23476,6 +23647,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: ""
+      description: Create a DBaaS Grafana service
       requestBody:
         required: true
         content:
@@ -23541,7 +23713,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Delete RSyslog external integration endpoint'
       parameters:
         - in: path
           required: true
@@ -23550,6 +23721,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Delete RSyslog external integration endpoint'
       operationId: delete-dbaas-external-endpoint-rsyslog
     put:
       tags:
@@ -23561,7 +23733,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Update RSyslog external integration endpoint'
       parameters:
         - in: path
           required: true
@@ -23570,6 +23741,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Update RSyslog external integration endpoint'
       requestBody:
         required: true
         content:
@@ -23587,7 +23759,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-external-endpoint-rsyslog-output'
-      description: '[BETA] Get RSyslog external integration endpoint settings'
       parameters:
         - in: path
           required: true
@@ -23596,6 +23767,7 @@ paths:
             type: string
             format: uuid
       summary: ""
+      description: '[BETA] Get RSyslog external integration endpoint settings'
       operationId: get-dbaas-external-endpoint-rsyslog
   /sks-cluster/{id}/generate-karpenter-exoscale-nodeclass:
     put:
@@ -23611,7 +23783,6 @@ paths:
                 properties:
                   exoscale-nodeclass:
                     type: string
-      description: ""
       parameters:
         - in: path
           required: true
@@ -23620,6 +23791,7 @@ paths:
             type: string
             format: uuid
       summary: Generate a Karpenter ExoscaleNodeClass manifest for an SKS cluster, including its default security group and feature flags if present
+      description: ""
       operationId: generate-sks-karpenter-exoscale-nodeclass
   /sks-cluster/{id}/nodepool:
     post:
@@ -23632,7 +23804,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -23641,6 +23812,7 @@ paths:
             type: string
             format: uuid
       summary: Create a new SKS Nodepool
+      description: ""
       requestBody:
         required: true
         content:
@@ -23783,7 +23955,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Create ElasticSearch Logs external integration endpoint'
       parameters:
         - in: path
           required: true
@@ -23791,6 +23962,7 @@ paths:
           schema:
             type: string
       summary: ""
+      description: '[BETA] Create ElasticSearch Logs external integration endpoint'
       requestBody:
         required: true
         content:
@@ -23809,7 +23981,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -23829,7 +24000,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-kafka-acls'
-      description: null
       parameters:
         - in: path
           required: true
@@ -23849,7 +24019,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: If no password is provided one will be generated automatically.
       parameters:
         - in: path
           required: true
@@ -23862,6 +24031,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-user-username'
       summary: Reset the credentials of a DBaaS Kafka user
+      description: If no password is provided one will be generated automatically.
       requestBody:
         required: true
         content:
@@ -23890,9 +24060,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/list-ai-api-keys-response'
-      description: List AI API keys for an organization
       parameters: []
       summary: '[BETA] List AI API Keys'
+      description: List AI API keys for an organization
       operationId: list-ai-api-keys
     post:
       tags:
@@ -23922,9 +24092,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Create a new AI API key
       parameters: []
       summary: '[BETA] Create AI API Key'
+      description: Create a new AI API key
       requestBody:
         required: true
         content:
@@ -23972,7 +24142,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Decrypts an existing ciphertext using its original key material and re-encrypts the underlying plaintext using a specified KMS key or the latest key material of the same KMS Key. Source and destination keys must belong to the same key family. IAM policies are evaluated for both the source and the destination key.
       parameters:
         - in: path
           required: true
@@ -23981,6 +24150,7 @@ paths:
             type: string
             format: uuid
       summary: Re-encrypt
+      description: Decrypts an existing ciphertext using its original key material and re-encrypts the underlying plaintext using a specified KMS key or the latest key material of the same KMS Key. Source and destination keys must belong to the same key family. IAM policies are evaluated for both the source and the destination key.
       requestBody:
         required: true
         content:
@@ -23999,7 +24169,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-user-opensearch-secrets'
-      description: null
       parameters:
         - in: path
           required: true
@@ -24024,7 +24193,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -24044,7 +24212,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Create a DBaaS OpenSearch service
       parameters:
         - in: path
           required: true
@@ -24052,6 +24219,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: Create a DBaaS OpenSearch service
+      description: Create a DBaaS OpenSearch service
       requestBody:
         required: true
         content:
@@ -24210,7 +24378,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-service-opensearch'
-      description: Get a DBaaS OpenSearch service
       parameters:
         - in: path
           required: true
@@ -24218,6 +24385,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: Get a DBaaS OpenSearch service
+      description: Get a DBaaS OpenSearch service
       operationId: get-dbaas-service-opensearch
     delete:
       tags:
@@ -24229,7 +24397,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -24248,7 +24415,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Update a DBaaS OpenSearch service
       parameters:
         - in: path
           required: true
@@ -24256,6 +24422,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: Update a DBaaS OpenSearch service
+      description: Update a DBaaS OpenSearch service
       requestBody:
         required: true
         content:
@@ -24405,7 +24572,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Detach a DBaaS external integration from a service'
       parameters:
         - in: path
           required: true
@@ -24413,6 +24579,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: ""
+      description: '[BETA] Detach a DBaaS external integration from a service'
       requestBody:
         required: true
         content:
@@ -24443,9 +24610,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/iam-system-role'
-      description: ""
       parameters: []
       summary: List IAM System Roles
+      description: ""
       operationId: list-iam-system-roles
   /dbaas-valkey/{service-name}/user/{username}/password/reveal:
     get:
@@ -24458,7 +24625,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-user-valkey-secrets'
-      description: null
       parameters:
         - in: path
           required: true
@@ -24489,9 +24655,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/org-consumption-quota-response'
-      description: Get per-org Unit Of Measurement (UOM) consumption quota (UOM/min). Null means unlimited. UOM represents weighted units across different AI workloads (e.g., tokens for LLMs, minutes for TTS, pages for OCR).
       parameters: []
       summary: '[BETA] Get Organization Consumption Quota'
+      description: Get per-org Unit Of Measurement (UOM) consumption quota (UOM/min). Null means unlimited. UOM represents weighted units across different AI workloads (e.g., tokens for LLMs, minutes for TTS, pages for OCR).
       operationId: get-user-org-consumption-quota
   /dbaas-postgres/{name}:
     put:
@@ -24504,7 +24670,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Update a DBaaS PostgreSQL service
       parameters:
         - in: path
           required: true
@@ -24512,6 +24677,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: Update a DBaaS PostgreSQL service
+      description: Update a DBaaS PostgreSQL service
       requestBody:
         required: true
         content:
@@ -24675,7 +24841,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-service-pg'
-      description: Get a DBaaS PostgreSQL service
       parameters:
         - in: path
           required: true
@@ -24683,6 +24848,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-service-name'
       summary: Get a DBaaS PostgreSQL service
+      description: Get a DBaaS PostgreSQL service
       operationId: get-dbaas-service-pg
     post:
       tags:
@@ -24694,7 +24860,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -24908,7 +25073,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -24928,7 +25092,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -24961,7 +25124,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-valkey-users'
-      description: null
       parameters:
         - in: path
           required: true
@@ -24981,7 +25143,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -24990,6 +25151,7 @@ paths:
             type: string
             format: uuid
       summary: Rotate Exoscale Karpenter credentials
+      description: ""
       operationId: rotate-sks-karpenter-credentials
   /dbaas-integration:
     post:
@@ -25002,9 +25164,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: '[BETA] Create a new DBaaS integration between two services'
       parameters: []
       summary: ""
+      description: '[BETA] Create a new DBaaS integration between two services'
       requestBody:
         required: true
         content:
@@ -25040,7 +25202,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/dbaas-task'
-      description: Get a DBaaS task
       parameters:
         - in: path
           required: true
@@ -25054,6 +25215,7 @@ paths:
             type: string
             format: uuid
       summary: Get a DBaaS task
+      description: Get a DBaaS task
       operationId: get-dbaas-task
   /kms-key/{id}/verify:
     post:
@@ -25083,7 +25245,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Verifies a signature against the public key of a KMS key with usage `sign-verify`.
       parameters:
         - in: path
           required: true
@@ -25092,6 +25253,7 @@ paths:
             type: string
             format: uuid
       summary: Verify
+      description: Verifies a signature against the public key of a KMS key with usage `sign-verify`.
       requestBody:
         required: true
         content:
@@ -25113,7 +25275,6 @@ paths:
                 properties:
                   url:
                     type: string
-      description: Generates Presigned Download URL for SOS object
       parameters:
         - in: path
           required: true
@@ -25126,6 +25287,7 @@ paths:
           schema:
             type: string
       summary: Retrieve Presigned Download URL for SOS object
+      description: Generates Presigned Download URL for SOS object
       operationId: get-sos-presigned-url
   /sks-cluster/{id}/rotate-operators-ca:
     put:
@@ -25138,7 +25300,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -25147,6 +25308,7 @@ paths:
             type: string
             format: uuid
       summary: Rotate operators certificate authority
+      description: ""
       operationId: rotate-sks-operators-ca
   /anti-affinity-group/{id}:
     get:
@@ -25159,7 +25321,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/anti-affinity-group'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -25168,6 +25329,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve Anti-affinity Group details
+      description: ""
       operationId: get-anti-affinity-group
     delete:
       tags:
@@ -25179,7 +25341,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -25188,6 +25349,7 @@ paths:
             type: string
             format: uuid
       summary: Delete an Anti-affinity Group
+      description: ""
       operationId: delete-anti-affinity-group
   /kms-key/{id}/replicate:
     post:
@@ -25219,7 +25381,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Replicate a KMS key to a target zone.
       parameters:
         - in: path
           required: true
@@ -25228,6 +25389,7 @@ paths:
             type: string
             format: uuid
       summary: Replicate KMS Key
+      description: Replicate a KMS key to a target zone.
       requestBody:
         required: true
         content:
@@ -25251,7 +25413,6 @@ paths:
                     type: array
                     items:
                       type: string
-      description: ""
       parameters:
         - in: query
           required: false
@@ -25259,6 +25420,7 @@ paths:
           schema:
             type: string
       summary: List available versions for SKS clusters
+      description: ""
       operationId: list-sks-cluster-versions
   /instance:
     post:
@@ -25271,9 +25433,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters: []
       summary: Create a Compute instance
+      description: ""
       requestBody:
         required: true
         content:
@@ -25476,7 +25638,6 @@ paths:
                           format: ipv4
                           description: Instance public IPv4 address
                       description: Instance
-      description: ""
       parameters:
         - in: query
           required: false
@@ -25502,6 +25663,7 @@ paths:
           schema:
             type: string
       summary: List Compute instances
+      description: ""
       operationId: list-instances
   /iam-role:
     get:
@@ -25519,9 +25681,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/iam-role'
-      description: ""
       parameters: []
       summary: List IAM Roles
+      description: ""
       operationId: list-iam-roles
     post:
       tags:
@@ -25533,9 +25695,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters: []
       summary: Create IAM Role
+      description: ""
       requestBody:
         required: true
         content:
@@ -25594,7 +25756,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: Private Networks are deprecated in favor of VPC.
       parameters:
         - in: path
           required: true
@@ -25610,6 +25771,7 @@ paths:
             enum:
               - labels
       summary: Reset Private Network field
+      description: Private Networks are deprecated in favor of VPC.
       operationId: reset-private-network-field
   /user:
     post:
@@ -25622,7 +25784,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters: []
       summary: Create a User
       requestBody:
@@ -25656,7 +25817,6 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/user'
-      description: null
       parameters: []
       summary: List Users
       operationId: list-users
@@ -25671,7 +25831,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -25696,7 +25855,6 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/sks-nodepool-template'
-      description: List the available templates for a given kube version (major.minor or major.minor.patch), of the given variant (standard | nvidia) when provided, latest first
       parameters:
         - in: path
           required: true
@@ -25712,6 +25870,7 @@ paths:
               - standard
               - nvidia
       summary: ""
+      description: List the available templates for a given kube version (major.minor or major.minor.patch), of the given variant (standard | nvidia) when provided, latest first
       operationId: list-sks-nodepool-templates
   /ai/deployment/{id}/logs:
     get:
@@ -25742,7 +25901,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: 'Return logs for the vLLM deployment (dedicated inference: deploy/<release-name>--deployment-vllm; llm-d: deploy/<release-name>-vllm). Optional ?stream=true to request streaming (may not be supported).'
       parameters:
         - in: path
           required: true
@@ -25762,6 +25920,7 @@ paths:
             type: integer
             format: int64
       summary: Get Deployment Logs
+      description: 'Return logs for the vLLM deployment (dedicated inference: deploy/<release-name>--deployment-vllm; llm-d: deploy/<release-name>-vllm). Optional ?stream=true to request streaming (may not be supported).'
       operationId: get-deployment-logs
   /sks-cluster/{id}/upgrade:
     put:
@@ -25774,7 +25933,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -25783,6 +25941,7 @@ paths:
             type: string
             format: uuid
       summary: Upgrade an SKS cluster
+      description: ""
       requestBody:
         required: true
         content:
@@ -25820,7 +25979,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Cancels the scheduled deletion of a KMS Key.
       parameters:
         - in: path
           required: true
@@ -25829,6 +25987,7 @@ paths:
             type: string
             format: uuid
       summary: Cancel KMS Key Deletion
+      description: Cancels the scheduled deletion of a KMS Key.
       operationId: cancel-kms-key-deletion
   /kms-key/{id}/generate-data-key:
     post:
@@ -25860,7 +26019,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/error-response'
-      description: Generate a Data Encryption Key from a given KMS Key.
       parameters:
         - in: path
           required: true
@@ -25869,6 +26027,7 @@ paths:
             type: string
             format: uuid
       summary: Generate Data Encryption Key
+      description: Generate a Data Encryption Key from a given KMS Key.
       requestBody:
         required: true
         content:
@@ -25887,7 +26046,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/vpc'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -25896,6 +26054,7 @@ paths:
             type: string
             format: uuid
       summary: Update a VPC
+      description: ""
       requestBody:
         required: true
         content:
@@ -25929,7 +26088,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/vpc'
-      description: ""
       parameters:
         - in: path
           required: true
@@ -25938,6 +26096,7 @@ paths:
             type: string
             format: uuid
       summary: Retrieve VPC details
+      description: ""
       operationId: get-vpc
     delete:
       tags:
@@ -25945,7 +26104,6 @@ paths:
       responses:
         "204":
           description: "204"
-      description: ""
       parameters:
         - in: path
           required: true
@@ -25954,6 +26112,7 @@ paths:
             type: string
             format: uuid
       summary: Delete a VPC
+      description: ""
       operationId: delete-vpc
   /block-storage:
     get:
@@ -25971,7 +26130,6 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/block-storage-volume'
-      description: ""
       parameters:
         - in: query
           required: false
@@ -25980,6 +26138,7 @@ paths:
             type: string
             format: uuid
       summary: List block storage volumes
+      description: ""
       operationId: list-block-storage-volumes
     post:
       tags:
@@ -25991,9 +26150,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: ""
       parameters: []
       summary: Create a block storage volume
+      description: ""
       requestBody:
         required: true
         content:
@@ -26031,7 +26190,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: null
       parameters:
         - in: path
           required: true
@@ -26056,9 +26214,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: |-
-        This operation reverts the snapshot to the Compute instance volume, restoring stored data as it was at the time of the snapshot.
-        The Compute instance must be previously stopped.
       parameters:
         - in: path
           required: true
@@ -26067,6 +26222,9 @@ paths:
             type: string
             format: uuid
       summary: Revert a snapshot for an instance
+      description: |-
+        This operation reverts the snapshot to the Compute instance volume, restoring stored data as it was at the time of the snapshot.
+        The Compute instance must be previously stopped.
       requestBody:
         required: true
         content:
@@ -26092,7 +26250,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/operation'
-      description: If no password is provided one will be generated automatically.
       parameters:
         - in: path
           required: true
@@ -26105,6 +26262,7 @@ paths:
           schema:
             $ref: '#/components/schemas/dbaas-user-username'
       summary: Reset the credentials of a DBaaS Postgres user
+      description: If no password is provided one will be generated automatically.
       requestBody:
         required: true
         content:

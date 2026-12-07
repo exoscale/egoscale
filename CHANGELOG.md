@@ -1,8 +1,13 @@
 Changelog
 =========
 
-3.1.68
+Unreleased
 ----------
+
+- Use stable Go version in CI (#873)
+
+3.1.68
+------
 - v3: permit to parse deepObjects maps to have maps in query strings
 
 3.1.67

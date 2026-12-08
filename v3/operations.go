@@ -11480,7 +11480,7 @@ func (c Client) ListInstanceTypes(ctx context.Context) (*ListInstanceTypesRespon
 		return nil, fmt.Errorf("ListInstanceTypes: sign request: %w", err)
 	}
 
-	response, err := c.do(request)
+	response, err := c.doAnonymous(request)
 	if err != nil {
 		return nil, fmt.Errorf("ListInstanceTypes: http client do: %w", err)
 	}
@@ -17313,7 +17313,7 @@ func (c Client) ListTemplates(ctx context.Context, opts ...ListTemplatesOpt) (*L
 		return nil, fmt.Errorf("ListTemplates: sign request: %w", err)
 	}
 
-	response, err := c.do(request)
+	response, err := c.doAnonymous(request)
 	if err != nil {
 		return nil, fmt.Errorf("ListTemplates: http client do: %w", err)
 	}
@@ -18663,7 +18663,7 @@ func (c Client) ListZones(ctx context.Context) (*ListZonesResponse, error) {
 		return nil, fmt.Errorf("ListZones: sign request: %w", err)
 	}
 
-	response, err := c.do(request)
+	response, err := c.doAnonymous(request)
 	if err != nil {
 		return nil, fmt.Errorf("ListZones: http client do: %w", err)
 	}

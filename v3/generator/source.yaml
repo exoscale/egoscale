@@ -805,21 +805,21 @@ components:
         - type
         - prometheus-uri
     encrypt-response:
-      type: object
-      required:
-        - ciphertext
-        - encryption-algorithm
       properties:
         ciphertext:
-          type: string
-          format: byte
           description: The resulting Base64-encoded ciphertext after encryption.
-        encryption-algorithm:
+          format: byte
           type: string
+        encryption-algorithm:
+          description: The encryption algorithm that was used to encrypt this plaintext.
           enum:
             - AES_256
             - RSAES_OAEP_SHA_256
-          description: The encryption algorithm that was used to encrypt this plaintext.
+          type: string
+      required:
+        - ciphertext
+        - encryption-algorithm
+      type: object
     private-network-ref:
       type: object
       properties:
@@ -833,12 +833,12 @@ components:
       maxLength: 2000
       minLength: 1
     schedule-kms-key-deletion-response:
-      type: object
       properties:
         delete-at:
-          type: string
           description: Timestamp of the key deletion
           format: date-time
+          type: string
+      type: object
     get-deployment-logs-response:
       description: Deployment logs
       properties:
@@ -867,6 +867,31 @@ components:
           title: topic_name
           type: string
       title: Schema Registry configuration
+      type: object
+    ProblemFieldError:
+      description: A problem with one field of the request.
+      properties:
+        code:
+          description: A stable token identifying the problem, see x-problems.
+          type: string
+        in:
+          default: body
+          description: Where the field is.
+          enum:
+            - body
+            - query
+            - path
+            - header
+            - cookie
+          type: string
+        name:
+          description: The path of the field, eg rules[0].action. Absent for a problem with the whole request.
+          type: string
+        reason:
+          description: The default message of the code.
+          type: string
+      required:
+        - code
       type: object
     sks-nodepool-template:
       type: object
@@ -977,33 +1002,28 @@ components:
         - error
         - destroyed
     verify-request:
-      type: object
-      required:
-        - message
-        - signature
-        - signing-algorithm
       properties:
         message:
-          type: string
-          format: byte
-          minLength: 1
-          maxLength: 5464
           description: The Base64-encoded message to verify (1-4096 decoded bytes), with the same semantics as `sign`'s `message` field.
-        message-type:
+          format: byte
+          maxLength: 5464
+          minLength: 1
           type: string
+        message-type:
+          default: raw
+          description: How `message` should be interpreted, with the same semantics as `sign`'s `message-type` field.
           enum:
             - raw
             - digest
-          default: raw
-          description: How `message` should be interpreted, with the same semantics as `sign`'s `message-type` field.
+          type: string
         signature:
-          type: string
-          format: byte
-          minLength: 1
-          maxLength: 8192
           description: The Base64-encoded signature to verify against `message` (1-6144 decoded bytes).
-        signing-algorithm:
+          format: byte
+          maxLength: 8192
+          minLength: 1
           type: string
+        signing-algorithm:
+          description: The signing algorithm `signature` was produced with. Must match the family implied by the key's `key-spec`, with the same semantics as `sign`'s `signing-algorithm` field.
           enum:
             - RSASSA_PSS_SHA_256
             - RSASSA_PSS_SHA_384
@@ -1017,7 +1037,12 @@ components:
             - EDDSA_ED25519
             - ED25519_PH_SHA_512
             - ML_DSA_SHAKE_256
-          description: The signing algorithm `signature` was produced with. Must match the family implied by the key's `key-spec`, with the same semantics as `sign`'s `signing-algorithm` field.
+          type: string
+      required:
+        - message
+        - signature
+        - signing-algorithm
+      type: object
     enum-external-endpoint-types:
       type: string
       enum:
@@ -1064,29 +1089,29 @@ components:
       exclusiveMinimum: false
       exclusiveMaximum: false
     key-store-health:
-      type: object
       properties:
-        status:
+        checked-at:
+          description: Timestamp of the latest completed health check.
+          format: date-time
           type: string
+        error-detail:
+          description: Normalized error detail for unhealthy observations.
+          type: string
+        metadata-json:
+          description: Base64-encoded documented fields of the successful AWS GetHealthStatus JSON metadata.
+          format: byte
+          type: string
+        status:
+          description: Latest normalized XKS proxy health status.
           enum:
             - healthy
             - unhealthy
             - unknown
-          description: Latest normalized XKS proxy health status.
+          type: string
         status-reason:
-          type: string
           description: Normalized reason for the latest status.
-        checked-at:
           type: string
-          format: date-time
-          description: Timestamp of the latest completed health check.
-        metadata-json:
-          type: string
-          format: byte
-          description: Base64-encoded documented fields of the successful AWS GetHealthStatus JSON metadata.
-        error-detail:
-          type: string
-          description: Normalized error detail for unhealthy observations.
+      type: object
     json-schema-clickhouse:
       properties:
         server_settings:
@@ -1194,21 +1219,21 @@ components:
           description: Network flow direction to match
       description: Security Group rule
     generate-data-key-request:
-      type: object
       properties:
-        key-spec:
-          type: string
-          enum:
-            - AES-256
         bytes-count:
-          type: integer
-          minimum: 1
           maximum: 1024
+          minimum: 1
+          type: integer
         encryption-context:
-          type: string
+          description: Base64-encoded Additional Authenticated Data binding key generation parameters securely to operational scope.
           format: byte
           nullable: true
-          description: Base64-encoded Additional Authenticated Data binding key generation parameters securely to operational scope.
+          type: string
+        key-spec:
+          enum:
+            - AES-256
+          type: string
+      type: object
     recompute-bundle-response:
       description: Response from bundle recompute operation
       properties:
@@ -2741,14 +2766,14 @@ components:
         - organization-id
         - product-names
     enable-kms-key-rotation-request:
-      type: object
       properties:
         rotation-period:
-          type: integer
-          minimum: 90
-          maximum: 2560
           default: 365
           description: The number of days between each automatic key rotation.
+          maximum: 2560
+          minimum: 90
+          type: integer
+      type: object
     elastic-ip:
       type: object
       properties:
@@ -2878,13 +2903,13 @@ components:
           description: Resource name
       description: Access key resource
     replicate-kms-key-request:
-      type: object
-      required:
-        - zone
       properties:
         zone:
           description: The targeted cloud zone where the KMS key should be replicated.
           type: string
+      required:
+        - zone
+      type: object
     load-balancer-service-label-selector:
       type: object
       properties:
@@ -3213,14 +3238,14 @@ components:
           description: Nvidia B300 MIG Profile
       description: Nvidia MIG Profiles enabled
     key-store-proxy-response:
-      type: object
       properties:
-        endpoint:
-          type: string
-          format: uri
-          description: Public URL used to route communication to the customer-managed XKS proxy.
         auth:
           $ref: '#/components/schemas/key-store-proxy-auth-response'
+        endpoint:
+          description: Public URL used to route communication to the customer-managed XKS proxy.
+          format: uri
+          type: string
+      type: object
     dbaas-external-integration:
       type: object
       properties:
@@ -4712,28 +4737,28 @@ components:
         - type
         - prometheus-uri
     create-key-store-request:
-      type: object
+      properties:
+        description:
+          description: An optional detailed description providing additional context about the key store's intended use case.
+          maxLength: 1024
+          type: string
+        name:
+          description: A human-readable display name uniquely identifying the key store within the organization.
+          maxLength: 256
+          minLength: 1
+          type: string
+        proxy:
+          $ref: '#/components/schemas/key-store-proxy'
+        type:
+          default: external-key-store
+          description: The key store type. Only external key stores are supported for this API version.
+          enum:
+            - external-key-store
+          type: string
       required:
         - name
         - proxy
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 256
-          description: A human-readable display name uniquely identifying the key store within the organization.
-        description:
-          type: string
-          maxLength: 1024
-          description: An optional detailed description providing additional context about the key store's intended use case.
-        type:
-          type: string
-          enum:
-            - external-key-store
-          default: external-key-store
-          description: The key store type. Only external key stores are supported for this API version.
-        proxy:
-          $ref: '#/components/schemas/key-store-proxy'
+      type: object
     dbaas-service-kafka:
       type: object
       properties:
@@ -5095,26 +5120,22 @@ components:
               description: Prometheus basic authentication username
           description: External integration Prometheus configuration
     sign-request:
-      type: object
-      required:
-        - message
-        - signing-algorithm
       properties:
         message:
-          type: string
-          format: byte
-          minLength: 1
-          maxLength: 5464
           description: The Base64-encoded message to sign (1-4096 decoded bytes). Its meaning depends on `message-type`, either the raw plaintext message or an already-hashed digest.
-        message-type:
+          format: byte
+          maxLength: 5464
+          minLength: 1
           type: string
+        message-type:
+          default: raw
+          description: How `message` should be interpreted.
           enum:
             - raw
             - digest
-          default: raw
-          description: How `message` should be interpreted.
-        signing-algorithm:
           type: string
+        signing-algorithm:
+          description: The signing algorithm to use. Must match the family implied by the key's `key-spec`.
           enum:
             - RSASSA_PSS_SHA_256
             - RSASSA_PSS_SHA_384
@@ -5128,7 +5149,11 @@ components:
             - EDDSA_ED25519
             - ED25519_PH_SHA_512
             - ML_DSA_SHAKE_256
-          description: The signing algorithm to use. Must match the family implied by the key's `key-spec`.
+          type: string
+      required:
+        - message
+        - signing-algorithm
+      type: object
     instance-ref:
       type: object
       properties:
@@ -5142,12 +5167,12 @@ components:
       maxLength: 256
       minLength: 8
     disable-kms-key-rotation-response:
-      type: object
-      required:
-        - rotation
       properties:
         rotation:
           $ref: '#/components/schemas/key-rotation-config'
+      required:
+        - rotation
+      type: object
     dbaas-clickhouse-role-privilege:
       type: object
       properties:
@@ -5170,22 +5195,22 @@ components:
       required:
         - name
     replica-failure:
-      type: object
+      properties:
+        attempted-watermark:
+          description: The target sync sequence watermark that triggered the replication failure.
+          type: integer
+        error:
+          description: A descriptive message containing error logs or system details regarding the sync failure.
+          type: string
+        failed-at:
+          description: The UTC timestamp showing exactly when the replication sync window failed.
+          format: date-time
+          type: string
       required:
         - attempted-watermark
         - error
         - failed-at
-      properties:
-        attempted-watermark:
-          type: integer
-          description: The target sync sequence watermark that triggered the replication failure.
-        error:
-          type: string
-          description: A descriptive message containing error logs or system details regarding the sync failure.
-        failed-at:
-          type: string
-          format: date-time
-          description: The UTC timestamp showing exactly when the replication sync window failed.
+      type: object
     env-product:
       type: object
       properties:
@@ -5301,19 +5326,19 @@ components:
         - id
       description: Deploy target
     revision-stamp:
-      type: object
+      properties:
+        at:
+          description: The timestamp recording exactly when this specific revision iteration occurred.
+          format: date-time
+          type: string
+        seq:
+          description: Monotonically increasing sequencing value utilized for optimistic concurrency control locks.
+          minimum: 0
+          type: integer
       required:
         - at
         - seq
-      properties:
-        at:
-          type: string
-          format: date-time
-          description: The timestamp recording exactly when this specific revision iteration occurred.
-        seq:
-          type: integer
-          minimum: 0
-          description: Monotonically increasing sequencing value utilized for optimistic concurrency control locks.
+      type: object
     snapshot:
       type: object
       properties:
@@ -5695,31 +5720,19 @@ components:
           description: SNI domain for HTTPS healthchecks
       description: Load Balancer Service healthcheck
     generate-data-key-response:
-      type: object
+      properties:
+        ciphertext:
+          description: The identical symmetric data key, returned safely wrapped/encrypted using the designated root parent KMS key.
+          format: byte
+          type: string
+        plaintext:
+          description: The Base64-encoded raw symmetric data key payload. Expose only securely during active application setups.
+          format: byte
+          type: string
       required:
         - plaintext
         - ciphertext
-      properties:
-        plaintext:
-          type: string
-          format: byte
-          description: The Base64-encoded raw symmetric data key payload. Expose only securely during active application setups.
-        ciphertext:
-          type: string
-          format: byte
-          description: The identical symmetric data key, returned safely wrapped/encrypted using the designated root parent KMS key.
-    xks-proxy-error-detail:
       type: object
-      description: '[BETA] Error reported by the customer-managed XKS proxy of an external key store.'
-      required:
-        - error-name
-      properties:
-        error-name:
-          type: string
-          description: '[BETA] XKS proxy `errorName` from a valid proxy error envelope.'
-        error-message:
-          type: string
-          description: '[BETA] Optional bounded XKS proxy `errorMessage`.'
     access-key-operation:
       type: object
       properties:
@@ -5994,52 +6007,68 @@ components:
           description: The time when the update will be automatically applied
       description: Update waiting to be installed
     error-response:
-      type: object
       description: RFC 9457 Problem Details error response
-      required:
-        - type
-        - title
-        - status
-        - detail
       properties:
-        type:
-          type: string
+        errors:
+          description: Application-specific error details.
+          type: array
+          items:
+            properties:
+              path:
+                description: Logical or domain-specific path identifying the affected field.
+                type: string
+              pointer:
+                description: JSON Pointer (RFC 6901) to the offending value.
+                type: string
+              location:
+                description: Location of the error (body, query, path, or header).
+                type: string
+              detail:
+                description: Human-readable description of the error.
+                type: string
+            type: object
+        instance:
+          description: A URI reference that identifies the specific occurrence of the problem.
           format: uri-reference
-          description: An absolute or relative URI reference pointing to human-readable documentation concerning the specific problem type encountered.
-        title:
           type: string
-          description: A brief summary defining the class of failure, optimal for quick user interface groupings.
+        type:
+          description: A URI reference that identifies the problem type.
+          format: uri-reference
+          type: string
+        title:
+          description: A short, human-readable summary of the problem type.
+          type: string
         status:
+          description: The HTTP status code generated by the origin server.
+          maximum: 599
           type: integer
           minimum: 100
-          maximum: 599
         detail:
+          description: A human-readable explanation specific to this occurrence of the problem.
           type: string
-          description: A highly contextual, readable explanation breaking down explicitly what triggered this error scenario.
-        xks-proxy-error:
-          $ref: '#/components/schemas/xks-proxy-error-detail'
+      type: object
     enum-kafka-auth-method:
       type: string
       enum:
         - certificate
         - sasl
     xks-key:
-      type: object
       description: '[BETA] External key store reference of a KMS Key with source `external-key-store`.'
+      properties:
+        external-key-id:
+          description: '[BETA] The identifier of the key as known to the external key store, used to reference the key material outside of Exoscale.'
+          maxLength: 128
+          minLength: 1
+          pattern: ^[a-zA-Z0-9_.-]+$
+          type: string
+        xks-id:
+          description: '[BETA] The Exoscale-generated id of the external key store resource that this key is associated with.'
+          format: uuid
+          type: string
       required:
         - external-key-id
         - xks-id
-      properties:
-        external-key-id:
-          type: string
-          minLength: 1
-          maxLength: 128
-          pattern: ^[a-zA-Z0-9_.-]+$
-          description: '[BETA] The identifier of the key as known to the external key store, used to reference the key material outside of Exoscale.'
-        xks-id:
-          type: string
-          format: uuid
-          description: '[BETA] The Exoscale-generated id of the external key store resource that this key is associated with.'
+      type: object
     json-schema-pglookout:
       description: System-wide settings for pglookout.
       properties:
@@ -6155,17 +6184,17 @@ components:
       maxLength: 64
       minLength: 1
     success-response:
-      type: object
-      required:
-        - status
       properties:
         status:
-          type: string
+          default: success
           enum:
             - success
             - target-registered
             - already-applied
-          default: success
+          type: string
+      required:
+        - status
+      type: object
     elastic-ip-ref:
       type: object
       properties:
@@ -6273,22 +6302,22 @@ components:
           items:
             $ref: '#/components/schemas/dbaas-kafka-schema-registry-acl-entry'
     verify-response:
-      type: object
+      properties:
+        key-id:
+          description: The UUID of the KMS key used to verify the signature.
+          format: uuid
+          type: string
+        key-spec:
+          description: The cryptographic key specification used to verify the signature.
+          type: string
+        signature-valid:
+          description: Whether `signature` is a valid signature over `message` produced by this KMS key.
+          type: boolean
       required:
         - signature-valid
         - key-id
         - key-spec
-      properties:
-        signature-valid:
-          type: boolean
-          description: Whether `signature` is a valid signature over `message` produced by this KMS key.
-        key-id:
-          type: string
-          format: uuid
-          description: The UUID of the KMS key used to verify the signature.
-        key-spec:
-          type: string
-          description: The cryptographic key specification used to verify the signature.
+      type: object
     snapshot-ref:
       type: object
       properties:
@@ -6326,26 +6355,26 @@ components:
           description: The time in seconds to wait before the next request
       description: Rate Limit
     key-rotation-config:
-      type: object
+      properties:
+        automatic:
+          description: When set to true, dictates that the system automatically rotates material periodically.
+          type: boolean
+        manual-count:
+          description: Total running tally of manual key rotation tasks executed by users over this key resource's lifecycle.
+          type: integer
+        next-at:
+          description: Scheduled deadline calculation pinpointing the next automated rotational iteration target date.
+          format: date-time
+          type: string
+        rotation-period:
+          description: The set frequency period (measured in days) for triggers monitoring auto-rotation loops.
+          type: integer
       required:
         - manual-count
         - automatic
         - rotation-period
         - next-at
-      properties:
-        manual-count:
-          type: integer
-          description: Total running tally of manual key rotation tasks executed by users over this key resource's lifecycle.
-        automatic:
-          type: boolean
-          description: When set to true, dictates that the system automatically rotates material periodically.
-        rotation-period:
-          type: integer
-          description: The set frequency period (measured in days) for triggers monitoring auto-rotation loops.
-        next-at:
-          type: string
-          format: date-time
-          description: Scheduled deadline calculation pinpointing the next automated rotational iteration target date.
+      type: object
     private-network-options:
       type: object
       properties:
@@ -6653,25 +6682,25 @@ components:
         - type
         - prometheus-uri
     encrypt-request:
-      type: object
-      required:
-        - plaintext
       properties:
-        encryption-context:
-          type: string
-          format: byte
-          nullable: true
-          description: Base64-encoded bytes to be used as the Additional Authenticated Data (AAD) for encryption integrity.
         encryption-algorithm:
-          type: string
+          description: The encryption algorithm this key must use. Validated against the key's actual cryptographic profile. Required for asymmetric keys. Symmetric keys use AES_256 when it is omitted.
           enum:
             - AES_256
             - RSAES_OAEP_SHA_256
-          description: The encryption algorithm this key must use. Validated against the key's actual cryptographic profile. Required for asymmetric keys. Symmetric keys use AES_256 when it is omitted.
-        plaintext:
           type: string
+        encryption-context:
+          description: Base64-encoded bytes to be used as the Additional Authenticated Data (AAD) for encryption integrity.
           format: byte
+          nullable: true
+          type: string
+        plaintext:
           description: The Base64-encoded plaintext data you wish to encrypt.
+          format: byte
+          type: string
+      required:
+        - plaintext
+      type: object
     dbaas-integration:
       type: object
       properties:
@@ -6749,6 +6778,38 @@ components:
           readOnly: true
           description: IAM System Role ID
       description: IAM System Role
+    Problem:
+      description: RFC 9457 problem details.
+      properties:
+        detail:
+          description: An explanation specific to this occurrence of the problem.
+          type: string
+        errors:
+          description: The problems with the fields of the request.
+          items:
+            $ref: '#/components/schemas/ProblemFieldError'
+          type: array
+        instance:
+          description: The request id.
+          format: uri-reference
+          type: string
+        status:
+          description: The http status code of the response.
+          maximum: 599
+          minimum: 100
+          type: integer
+        title:
+          description: The summary of the problem type, the same for every occurrence.
+          type: string
+        type:
+          description: The problem type, see the description of the response for the possible values.
+          format: uri-reference
+          type: string
+      required:
+        - type
+        - title
+        - status
+      type: object
     env-impact-report:
       type: object
       properties:
@@ -7100,19 +7161,19 @@ components:
           description: Organization currency
       description: Live balance
     replica-state:
-      type: object
+      properties:
+        last-applied-watermark:
+          description: The latest logical sequence number or state watermark successfully synced to this regional replica.
+          type: integer
+        last-failure:
+          $ref: '#/components/schemas/replica-failure'
+        zone:
+          description: The destination target zone tracking this specific replica instance.
+          type: string
       required:
         - zone
         - last-applied-watermark
-      properties:
-        zone:
-          type: string
-          description: The destination target zone tracking this specific replica instance.
-        last-applied-watermark:
-          type: integer
-          description: The latest logical sequence number or state watermark successfully synced to this regional replica.
-        last-failure:
-          $ref: '#/components/schemas/replica-failure'
+      type: object
     reverse-dns-record:
       type: object
       properties:
@@ -7171,84 +7232,84 @@ components:
                 description: Migration status
           description: Migration status per database
     get-key-store-response:
-      type: object
       properties:
         description:
-          type: string
           description: An optional detailed description providing additional context about the key store's intended use case.
+          type: string
         name:
-          type: string
           description: The display name assigned to the key store.
-        type:
           type: string
+        type:
+          description: The key store type.
           enum:
             - external-key-store
-          description: The key store type.
+          type: string
         proxy:
           $ref: '#/components/schemas/key-store-proxy-response'
         status:
-          type: string
+          description: The current connection status of the key store.
           enum:
             - connected
             - disconnected
-          description: The current connection status of the key store.
+          type: string
         status-since:
-          type: string
-          format: date-time
           description: The timestamp indicating when the current key store status last transitioned.
-        id:
+          format: date-time
           type: string
-          format: uuid
+        id:
           description: The globally unique identifier assigned to the key store.
+          format: uuid
+          type: string
         health:
           $ref: '#/components/schemas/key-store-health'
         created-at:
-          type: string
-          format: date-time
           description: The creation timestamp.
-    re-encrypt-response:
+          format: date-time
+          type: string
       type: object
+    re-encrypt-response:
+      properties:
+        ciphertext:
+          description: The new Base64-encoded ciphertext block safely wrapped by the chosen destination key parameters.
+          format: byte
+          type: string
+        destination-encryption-algorithm:
+          description: The encryption algorithm that was used to encrypt the destination ciphertext.
+          enum:
+            - AES_256
+            - RSAES_OAEP_SHA_256
+          type: string
+        source-encryption-algorithm:
+          description: The encryption algorithm that was used to decrypt the source ciphertext.
+          enum:
+            - AES_256
+            - RSAES_OAEP_SHA_256
+          type: string
       required:
         - ciphertext
         - source-encryption-algorithm
         - destination-encryption-algorithm
+      type: object
+    decrypt-request:
       properties:
         ciphertext:
-          type: string
+          description: The Base64-encoded ciphertext payload to be decrypted.
           format: byte
-          description: The new Base64-encoded ciphertext block safely wrapped by the chosen destination key parameters.
-        source-encryption-algorithm:
           type: string
+        encryption-algorithm:
+          description: The encryption algorithm this key must use. Validated against the key's actual cryptographic profile. Required for asymmetric keys. Symmetric keys use AES_256 when it is omitted.
           enum:
             - AES_256
             - RSAES_OAEP_SHA_256
-          description: The encryption algorithm that was used to decrypt the source ciphertext.
-        destination-encryption-algorithm:
           type: string
-          enum:
-            - AES_256
-            - RSAES_OAEP_SHA_256
-          description: The encryption algorithm that was used to encrypt the destination ciphertext.
-    decrypt-request:
-      type: object
-      required:
-        - ciphertext
-      properties:
         encryption-context:
-          type: string
+          description: The exact Base64-encoded Additional Authenticated Data (AAD) used during encryption to verify data integrity.
           format: byte
           nullable: true
-          description: The exact Base64-encoded Additional Authenticated Data (AAD) used during encryption to verify data integrity.
-        encryption-algorithm:
           type: string
-          enum:
-            - AES_256
-            - RSAES_OAEP_SHA_256
-          description: The encryption algorithm this key must use. Validated against the key's actual cryptographic profile. Required for asymmetric keys. Symmetric keys use AES_256 when it is omitted.
-        ciphertext:
-          type: string
-          format: byte
-          description: The Base64-encoded ciphertext payload to be decrypted.
+      required:
+        - ciphertext
+      type: object
     enum-pg-pool-mode:
       type: string
       enum:
@@ -7484,30 +7545,30 @@ components:
       required:
         - uuid
     decrypt-response:
-      type: object
-      required:
-        - plaintext
-        - encryption-algorithm
       properties:
-        plaintext:
-          type: string
-          format: byte
-          description: The recovered Base64-encoded original plaintext payload.
         encryption-algorithm:
-          type: string
+          description: The encryption algorithm that was used to decrypt this ciphertext.
           enum:
             - AES_256
             - RSAES_OAEP_SHA_256
-          description: The encryption algorithm that was used to decrypt this ciphertext.
-    schedule-kms-key-deletion-request:
+          type: string
+        plaintext:
+          description: The recovered Base64-encoded original plaintext payload.
+          format: byte
+          type: string
+      required:
+        - plaintext
+        - encryption-algorithm
       type: object
+    schedule-kms-key-deletion-request:
       properties:
         delay-days:
-          type: integer
-          description: Number of days to wait until deletion is final.
-          minimum: 7
-          maximum: 30
           default: 30
+          description: Number of days to wait until deletion is final.
+          maximum: 30
+          minimum: 7
+          type: integer
+      type: object
     dbaas-external-endpoint-datadog-output:
       type: object
       properties:
@@ -7826,24 +7887,14 @@ components:
       maxLength: 64
       minLength: 1
     create-kms-key-request:
-      type: object
-      required:
-        - name
       properties:
-        name:
-          type: string
-          description: A human-readable display name uniquely identifying the KMS key within the tenant space.
         description:
-          type: string
           description: An optional detailed description providing additional context about the key's intended use case.
-        usage:
+          maxLength: 1024
           type: string
-          enum:
-            - encrypt-decrypt
-            - sign-verify
-          default: encrypt-decrypt
         key-spec:
-          type: string
+          default: AES_256
+          description: The cryptographic key specification defining the key's algorithm and, for asymmetric keys, its curve or modulus size.
           enum:
             - AES_256
             - ECC_NIST_P256
@@ -7854,21 +7905,32 @@ components:
             - RSA_4096
             - ML_DSA_65
             - ML_DSA_87
-          default: AES_256
-          description: The cryptographic key specification defining the key's algorithm and, for asymmetric keys, its curve or modulus size.
+          type: string
         multi-zone:
-          type: boolean
           default: false
           description: True if this is a multi-zone key.
-        source:
+          type: boolean
+        name:
+          description: A human-readable display name uniquely identifying the KMS key within the tenant space.
           type: string
+        source:
+          default: exoscale-kms
+          description: Indicates the source of the key material, either generated and held within Exoscale KMS, or backed by an external key store ([BETA]).
           enum:
             - exoscale-kms
             - external-key-store
-          default: exoscale-kms
-          description: Indicates the source of the key material, either generated and held within Exoscale KMS, or backed by an external key store ([BETA]).
+          type: string
+        usage:
+          default: encrypt-decrypt
+          enum:
+            - encrypt-decrypt
+            - sign-verify
+          type: string
         xks:
           $ref: '#/components/schemas/xks-key'
+      required:
+        - name
+      type: object
     inference-engine-parameter-entry:
       description: inference-engine parameter definition
       properties:
@@ -8211,7 +8273,7 @@ components:
           description: Cluster endpoint
         allowed-networks:
           $ref: '#/components/schemas/sks-cluster-allowed-networks'
-          description: 'EXPERIMENTAL: List of ranges of allowed IPs using CIDR notation.'
+          description: List of ranges of allowed IPs using CIDR notation.
       description: SKS Cluster
     dbaas-clickhouse-role:
       type: object
@@ -8549,7 +8611,65 @@ components:
           description: Deploy target ID
       description: Deploy target reference
     list-kms-keys-response-entry:
-      type: object
+      properties:
+        description:
+          description: An optional detailed description providing additional context about the key's intended use case.
+          type: string
+        xks:
+          $ref: '#/components/schemas/xks-key'
+        rotation:
+          $ref: '#/components/schemas/key-rotation-config'
+        revision:
+          $ref: '#/components/schemas/revision-stamp'
+        delete-at:
+          format: date-time
+          type: string
+        name:
+          description: The display name of the KMS key.
+          type: string
+        multi-zone:
+          description: True if this is a multi-zone key.
+          type: boolean
+        source:
+          description: Indicates the source of the key material, either generated and held within Exoscale KMS, or backed by an external key store ([BETA]).
+          enum:
+            - exoscale-kms
+            - external-key-store
+          type: string
+        key-spec:
+          description: The cryptographic key specification used to generate the key, defining its algorithm and, for asymmetric keys, its curve or modulus size.
+          type: string
+        usage:
+          description: The cryptographic operation constraints allowed on this key.
+          type: string
+        status:
+          enum:
+            - enabled
+            - disabled
+            - pending-deletion
+          type: string
+        status-since:
+          description: The precise time when the key entered its current configuration phase.
+          format: date-time
+          type: string
+        id:
+          description: The globally unique identifier (UUID) tracking this key entity.
+          format: uuid
+          type: string
+        replicas:
+          description: Array tracking target zones currently maintaining copies of this item.
+          items:
+            type: string
+          type: array
+        material:
+          $ref: '#/components/schemas/key-material'
+        origin-zone:
+          description: The creation zone of the KMS key.
+          type: string
+        created-at:
+          description: The UTC timestamp showing when the KMS key was originally provisioned.
+          format: date-time
+          type: string
       required:
         - id
         - name
@@ -8564,65 +8684,7 @@ components:
         - origin-zone
         - created-at
         - revision
-      properties:
-        description:
-          type: string
-          description: An optional detailed description providing additional context about the key's intended use case.
-        xks:
-          $ref: '#/components/schemas/xks-key'
-        rotation:
-          $ref: '#/components/schemas/key-rotation-config'
-        revision:
-          $ref: '#/components/schemas/revision-stamp'
-        delete-at:
-          type: string
-          format: date-time
-        name:
-          type: string
-          description: The display name of the KMS key.
-        multi-zone:
-          type: boolean
-          description: True if this is a multi-zone key.
-        source:
-          type: string
-          enum:
-            - exoscale-kms
-            - external-key-store
-          description: Indicates the source of the key material, either generated and held within Exoscale KMS, or backed by an external key store ([BETA]).
-        key-spec:
-          type: string
-          description: The cryptographic key specification used to generate the key, defining its algorithm and, for asymmetric keys, its curve or modulus size.
-        usage:
-          type: string
-          description: The cryptographic operation constraints allowed on this key.
-        status:
-          type: string
-          enum:
-            - enabled
-            - disabled
-            - pending-deletion
-        status-since:
-          type: string
-          format: date-time
-          description: The precise time when the key entered its current configuration phase.
-        id:
-          type: string
-          format: uuid
-          description: The globally unique identifier (UUID) tracking this key entity.
-        replicas:
-          type: array
-          items:
-            type: string
-          description: Array tracking target zones currently maintaining copies of this item.
-        material:
-          $ref: '#/components/schemas/key-material'
-        origin-zone:
-          type: string
-          description: The creation zone of the KMS key.
-        created-at:
-          type: string
-          format: date-time
-          description: The UTC timestamp showing when the KMS key was originally provisioned.
+      type: object
     sks-nodepool:
       type: object
       properties:
@@ -9121,22 +9183,22 @@ components:
           description: Instance type ID
       description: Instance type reference
     sign-response:
-      type: object
+      properties:
+        key-spec:
+          description: The cryptographic key specification used to produce the signature.
+          type: string
+        signature:
+          description: The resulting Base64-encoded signature.
+          format: byte
+          type: string
+        signing-algorithm:
+          description: The signing algorithm used to produce the signature, echoing the request's `signing-algorithm`.
+          type: string
       required:
         - signature
         - key-spec
         - signing-algorithm
-      properties:
-        signature:
-          type: string
-          format: byte
-          description: The resulting Base64-encoded signature.
-        key-spec:
-          type: string
-          description: The cryptographic key specification used to produce the signature.
-        signing-algorithm:
-          type: string
-          description: The signing algorithm used to produce the signature, echoing the request's `signing-algorithm`.
+      type: object
     enum-opensearch-rule-permission:
       type: string
       enum:
@@ -9146,39 +9208,39 @@ components:
         - readwrite
         - write
     list-key-stores-response-entry:
-      type: object
       properties:
-        id:
+        created-at:
+          description: The creation timestamp.
+          format: date-time
           type: string
-          format: uuid
-          description: The globally unique identifier assigned to the key store.
-        name:
-          type: string
-          description: The display name assigned to the key store.
         description:
-          type: string
           description: An optional detailed description providing additional context about the key store's intended use case.
-        type:
           type: string
-          enum:
-            - external-key-store
-          description: The key store type.
+        id:
+          description: The globally unique identifier assigned to the key store.
+          format: uuid
+          type: string
+        name:
+          description: The display name assigned to the key store.
+          type: string
+        proxy:
+          $ref: '#/components/schemas/key-store-proxy-response'
         status:
-          type: string
+          description: The current connection status of the key store.
           enum:
             - connected
             - disconnected
-          description: The current connection status of the key store.
-        proxy:
-          $ref: '#/components/schemas/key-store-proxy-response'
-        created-at:
           type: string
-          format: date-time
-          description: The creation timestamp.
         status-since:
-          type: string
-          format: date-time
           description: The timestamp indicating when the current key store status last transitioned.
+          format: date-time
+          type: string
+        type:
+          description: The key store type.
+          enum:
+            - external-key-store
+          type: string
+      type: object
     security-group:
       type: object
       properties:
@@ -9811,15 +9873,15 @@ components:
         - updated-at
         - revoked-at
     update-key-store-proxy:
-      type: object
       description: New customer-managed XKS proxy settings.
       properties:
-        endpoint:
-          type: string
-          format: uri
-          description: New public URL used to route communication to the customer-managed XKS proxy. Its host must resolve to a public IP address.
         auth:
           $ref: '#/components/schemas/key-store-proxy-auth'
+        endpoint:
+          description: New public URL used to route communication to the customer-managed XKS proxy. Its host must resolve to a public IP address.
+          format: uri
+          type: string
+      type: object
     vpc-ref:
       type: object
       properties:
@@ -9911,14 +9973,14 @@ components:
           description: SKS cluster ID
       description: SKS cluster reference
     update-key-store-request:
-      type: object
       properties:
         description:
-          type: string
-          maxLength: 1024
           description: A new detailed description providing additional context about the key store's intended use case.
+          maxLength: 1024
+          type: string
         proxy:
           $ref: '#/components/schemas/update-key-store-proxy'
+      type: object
     list-deployments-response:
       description: AI deployment list
       properties:
@@ -9937,22 +9999,22 @@ components:
       minItems: 0
       maxItems: 16
     key-material:
-      type: object
+      properties:
+        automatic:
+          description: Flag stating whether an automation run handled this historic mutation or if manual actor keys initiated it.
+          type: boolean
+        created-at:
+          description: The UTC date-time indicating when this particular generation of physical cryptographic material was seeded.
+          format: date-time
+          type: string
+        version:
+          description: The incremental index tracing internal key rotation cycles for the key material.
+          type: integer
       required:
         - version
         - created-at
         - automatic
-      properties:
-        version:
-          type: integer
-          description: The incremental index tracing internal key rotation cycles for the key material.
-        created-at:
-          type: string
-          format: date-time
-          description: The UTC date-time indicating when this particular generation of physical cryptographic material was seeded.
-        automatic:
-          type: boolean
-          description: Flag stating whether an automation run handled this historic mutation or if manual actor keys initiated it.
+      type: object
     anti-affinity-group:
       type: object
       properties:
@@ -10166,23 +10228,23 @@ components:
         type: string
         minLength: 1
     key-store-proxy-auth:
-      type: object
+      properties:
+        key:
+          description: Access key used to sign requests sent to the XKS proxy.
+          type: string
+        secret:
+          description: Secret key used to sign requests sent to the XKS proxy. This value is never returned by the API.
+          type: string
       required:
         - key
         - secret
-      properties:
-        key:
-          type: string
-          description: Access key used to sign requests sent to the XKS proxy.
-        secret:
-          type: string
-          description: Secret key used to sign requests sent to the XKS proxy. This value is never returned by the API.
-    key-store-proxy-auth-response:
       type: object
+    key-store-proxy-auth-response:
       properties:
         key:
-          type: string
           description: Access key used to sign requests sent to the XKS proxy.
+          type: string
+      type: object
     dbaas-clickhouse-acl-config:
       type: object
       properties:
@@ -10191,22 +10253,22 @@ components:
           items:
             $ref: '#/components/schemas/dbaas-clickhouse-user-acl-config'
     list-kms-key-rotations-response-entry:
-      type: object
+      properties:
+        automatic:
+          description: Flag stating whether an automation run handled this historic mutation or if manual actor keys initiated it.
+          type: boolean
+        rotated-at:
+          description: The UTC timestamp tracking precisely when this historical adjustment pass finished processing.
+          format: date-time
+          type: string
+        version:
+          description: The absolute increment index referencing this specific historical structural material setup.
+          type: integer
       required:
         - version
         - rotated-at
         - automatic
-      properties:
-        version:
-          type: integer
-          description: The absolute increment index referencing this specific historical structural material setup.
-        rotated-at:
-          type: string
-          format: date-time
-          description: The UTC timestamp tracking precisely when this historical adjustment pass finished processing.
-        automatic:
-          type: boolean
-          description: Flag stating whether an automation run handled this historic mutation or if manual actor keys initiated it.
+      type: object
     impact-error-response:
       type: object
       description: Error response
@@ -10399,15 +10461,78 @@ components:
         - 2G12GbMe
         - 4G24Gb
     list-key-stores-response:
-      type: object
       properties:
         key-stores:
-          type: array
+          description: The key stores configured for the organization.
           items:
             $ref: '#/components/schemas/list-key-stores-response-entry'
-          description: The key stores configured for the organization.
-    get-kms-key-response:
+          type: array
       type: object
+    get-kms-key-response:
+      properties:
+        description:
+          description: An optional detailed description providing additional context about the key's intended use case.
+          type: string
+        xks:
+          $ref: '#/components/schemas/xks-key'
+        rotation:
+          $ref: '#/components/schemas/key-rotation-config'
+        revision:
+          $ref: '#/components/schemas/revision-stamp'
+        delete-at:
+          format: date-time
+          type: string
+        name:
+          description: The display name of the KMS key.
+          type: string
+        multi-zone:
+          description: True if this is a multi-zone key.
+          type: boolean
+        source:
+          description: Indicates the source of the key material, either generated and held within Exoscale KMS, or backed by an external key store ([BETA]).
+          enum:
+            - exoscale-kms
+            - external-key-store
+          type: string
+        key-spec:
+          description: The cryptographic key specification used to generate the key, defining its algorithm and, for asymmetric keys, its curve or modulus size.
+          type: string
+        usage:
+          description: The cryptographic operation constraints allowed on this key.
+          type: string
+        replicas-status:
+          description: Detailed synchronization metrics for each regional replica mirror.
+          items:
+            $ref: '#/components/schemas/replica-state'
+          type: array
+        status:
+          enum:
+            - enabled
+            - disabled
+            - pending-deletion
+          type: string
+        status-since:
+          description: The timestamp indicating exactly when the current key status was last transitioned.
+          format: date-time
+          type: string
+        id:
+          description: The globally unique identifier (UUID) of the retrieved KMS key.
+          format: uuid
+          type: string
+        replicas:
+          description: A list of availability zones where this specific key has active replica mirrors.
+          items:
+            type: string
+          type: array
+        material:
+          $ref: '#/components/schemas/key-material'
+        origin-zone:
+          description: The creation zone of the KMS key.
+          type: string
+        created-at:
+          description: The UTC timestamp showing when the KMS key was originally provisioned.
+          format: date-time
+          type: string
       required:
         - id
         - name
@@ -10422,70 +10547,7 @@ components:
         - origin-zone
         - created-at
         - revision
-      properties:
-        description:
-          type: string
-          description: An optional detailed description providing additional context about the key's intended use case.
-        xks:
-          $ref: '#/components/schemas/xks-key'
-        rotation:
-          $ref: '#/components/schemas/key-rotation-config'
-        revision:
-          $ref: '#/components/schemas/revision-stamp'
-        delete-at:
-          type: string
-          format: date-time
-        name:
-          type: string
-          description: The display name of the KMS key.
-        multi-zone:
-          type: boolean
-          description: True if this is a multi-zone key.
-        source:
-          type: string
-          enum:
-            - exoscale-kms
-            - external-key-store
-          description: Indicates the source of the key material, either generated and held within Exoscale KMS, or backed by an external key store ([BETA]).
-        key-spec:
-          type: string
-          description: The cryptographic key specification used to generate the key, defining its algorithm and, for asymmetric keys, its curve or modulus size.
-        usage:
-          type: string
-          description: The cryptographic operation constraints allowed on this key.
-        replicas-status:
-          type: array
-          items:
-            $ref: '#/components/schemas/replica-state'
-          description: Detailed synchronization metrics for each regional replica mirror.
-        status:
-          type: string
-          enum:
-            - enabled
-            - disabled
-            - pending-deletion
-        status-since:
-          type: string
-          format: date-time
-          description: The timestamp indicating exactly when the current key status was last transitioned.
-        id:
-          type: string
-          format: uuid
-          description: The globally unique identifier (UUID) of the retrieved KMS key.
-        replicas:
-          type: array
-          items:
-            type: string
-          description: A list of availability zones where this specific key has active replica mirrors.
-        material:
-          $ref: '#/components/schemas/key-material'
-        origin-zone:
-          type: string
-          description: The creation zone of the KMS key.
-        created-at:
-          type: string
-          format: date-time
-          description: The UTC timestamp showing when the KMS key was originally provisioned.
+      type: object
     model-usage-counters:
       description: Accumulated Unit Of Measurement (UOM) counters for one model over a flush window
       properties:
@@ -10515,7 +10577,55 @@ components:
         - output-uom
         - call-count
     create-kms-key-response:
-      type: object
+      properties:
+        description:
+          description: An optional detailed description providing additional context about the key's intended use case.
+          type: string
+        xks:
+          $ref: '#/components/schemas/xks-key'
+        rotation:
+          $ref: '#/components/schemas/key-rotation-config'
+        revision:
+          $ref: '#/components/schemas/revision-stamp'
+        name:
+          description: The display name assigned to the KMS key.
+          type: string
+        multi-zone:
+          description: True if this is a multi-zone key.
+          type: boolean
+        source:
+          description: Indicates the source of the key material, either generated and held within Exoscale KMS, or backed by an external key store ([BETA]).
+          enum:
+            - exoscale-kms
+            - external-key-store
+          type: string
+        key-spec:
+          description: The cryptographic key specification used to generate the key, defining its algorithm and, for asymmetric keys, its curve or modulus size.
+          type: string
+        usage:
+          description: The cryptographic operation constraints allowed on this key.
+          type: string
+        status:
+          enum:
+            - enabled
+            - disabled
+            - pending-deletion
+          type: string
+        status-since:
+          description: The timestamp indicating exactly when the current key status was last transitioned.
+          format: date-time
+          type: string
+        id:
+          description: The globally unique identifier (UUID) assigned to the newly created KMS key.
+          format: uuid
+          type: string
+        origin-zone:
+          description: The creation zone of the KMS key.
+          type: string
+        created-at:
+          description: The UTC timestamp showing when the KMS key was originally provisioned.
+          format: date-time
+          type: string
       required:
         - id
         - name
@@ -10528,72 +10638,24 @@ components:
         - origin-zone
         - created-at
         - revision
-      properties:
-        description:
-          type: string
-          description: An optional detailed description providing additional context about the key's intended use case.
-        xks:
-          $ref: '#/components/schemas/xks-key'
-        rotation:
-          $ref: '#/components/schemas/key-rotation-config'
-        revision:
-          $ref: '#/components/schemas/revision-stamp'
-        name:
-          type: string
-          description: The display name assigned to the KMS key.
-        multi-zone:
-          type: boolean
-          description: True if this is a multi-zone key.
-        source:
-          type: string
-          enum:
-            - exoscale-kms
-            - external-key-store
-          description: Indicates the source of the key material, either generated and held within Exoscale KMS, or backed by an external key store ([BETA]).
-        key-spec:
-          type: string
-          description: The cryptographic key specification used to generate the key, defining its algorithm and, for asymmetric keys, its curve or modulus size.
-        usage:
-          type: string
-          description: The cryptographic operation constraints allowed on this key.
-        status:
-          type: string
-          enum:
-            - enabled
-            - disabled
-            - pending-deletion
-        status-since:
-          type: string
-          format: date-time
-          description: The timestamp indicating exactly when the current key status was last transitioned.
-        id:
-          type: string
-          format: uuid
-          description: The globally unique identifier (UUID) assigned to the newly created KMS key.
-        origin-zone:
-          type: string
-          description: The creation zone of the KMS key.
-        created-at:
-          type: string
-          format: date-time
-          description: The UTC timestamp showing when the KMS key was originally provisioned.
-    get-public-key-response:
       type: object
+    get-public-key-response:
       properties:
         key-id:
-          type: string
-          format: uuid
           description: The UUID of the KMS key the public key material belongs to.
+          format: uuid
+          type: string
         key-spec:
-          type: string
           description: The cryptographic key specification of the key pair, defining its algorithm and curve.
-        usage:
           type: string
-          description: The usage of the key pair, either `encrypt-decrypt` or `sign-verify`.
         public-key:
-          type: string
-          format: byte
           description: The Base64-encoded X.509 SubjectPublicKeyInfo (SPKI) DER encoding of the key's public key.
+          format: byte
+          type: string
+        usage:
+          description: The usage of the key pair, either `encrypt-decrypt` or `sign-verify`.
+          type: string
+      type: object
     dbaas-service-type-name:
       type: string
       maxLength: 64
@@ -10612,6 +10674,15 @@ components:
           type: array
           items:
             type: string
+    update-kms-key-description-request:
+      properties:
+        description:
+          description: A new detailed description providing additional context about the key's intended use case.
+          maxLength: 1024
+          type: string
+      required:
+        - description
+      type: object
     iam-role:
       type: object
       properties:
@@ -11127,19 +11198,19 @@ components:
           description: Organization currency
       description: Organization
     enable-kms-key-rotation-response:
-      type: object
-      required:
-        - rotation
       properties:
         rotation:
           $ref: '#/components/schemas/key-rotation-config'
+      required:
+        - rotation
+      type: object
     rotate-kms-key-response:
-      type: object
-      required:
-        - rotation
       properties:
         rotation:
           $ref: '#/components/schemas/key-rotation-config'
+      required:
+        - rotation
+      type: object
     dbaas-service-components:
       type: object
       properties:
@@ -12133,15 +12204,15 @@ components:
           type: string
           description: Unit
     list-kms-key-rotations-response:
-      type: object
-      required:
-        - rotations
       properties:
         rotations:
-          type: array
+          description: A chronologically ordered collection tracking historical rotation lifecycle occurrences for this resource.
           items:
             $ref: '#/components/schemas/list-kms-key-rotations-response-entry'
-          description: A chronologically ordered collection tracking historical rotation lifecycle occurrences for this resource.
+          type: array
+      required:
+        - rotations
+      type: object
     sks-audit:
       type: object
       properties:
@@ -12260,56 +12331,56 @@ components:
           description: Volume creation date
       description: Block storage volume
     re-encrypt-request:
-      type: object
-      required:
-        - source
-        - destination
       properties:
-        source:
+        destination:
+          properties:
+            encryption-algorithm:
+              description: The encryption algorithm the destination key must use. Validated against the key's actual cryptographic profile. Required for asymmetric keys. Symmetric keys use AES_256 when it is omitted.
+              enum:
+                - AES_256
+                - RSAES_OAEP_SHA_256
+              type: string
+            encryption-context:
+              description: Optional new Base64-encoded encryption context to apply under the target destination envelope.
+              format: byte
+              nullable: true
+              type: string
+            key:
+              description: The ID of the target key chosen to encapsulate the newly shifted data translation.
+              format: uuid
+              type: string
+          required:
+            - key
           type: object
+        source:
+          properties:
+            ciphertext:
+              description: The Base64-encoded encrypted payload package ready to undergo source-side key decryption.
+              format: byte
+              type: string
+            encryption-algorithm:
+              description: The encryption algorithm the source key must use. Validated against the key's actual cryptographic profile. Required for asymmetric keys. Symmetric keys use AES_256 when it is omitted.
+              enum:
+                - AES_256
+                - RSAES_OAEP_SHA_256
+              type: string
+            encryption-context:
+              description: Optional Base64-encoded encryption context originally appended to the AAD to confirm package validation rules.
+              format: byte
+              nullable: true
+              type: string
+            key:
+              description: The ID of the source key currently protecting the data payload.
+              format: uuid
+              type: string
           required:
             - key
             - ciphertext
-          properties:
-            key:
-              type: string
-              format: uuid
-              description: The ID of the source key currently protecting the data payload.
-            encryption-context:
-              type: string
-              format: byte
-              description: Optional Base64-encoded encryption context originally appended to the AAD to confirm package validation rules.
-              nullable: true
-            encryption-algorithm:
-              type: string
-              enum:
-                - AES_256
-                - RSAES_OAEP_SHA_256
-              description: The encryption algorithm the source key must use. Validated against the key's actual cryptographic profile. Required for asymmetric keys. Symmetric keys use AES_256 when it is omitted.
-            ciphertext:
-              type: string
-              format: byte
-              description: The Base64-encoded encrypted payload package ready to undergo source-side key decryption.
-        destination:
           type: object
-          required:
-            - key
-          properties:
-            key:
-              type: string
-              format: uuid
-              description: The ID of the target key chosen to encapsulate the newly shifted data translation.
-            encryption-context:
-              type: string
-              format: byte
-              description: Optional new Base64-encoded encryption context to apply under the target destination envelope.
-              nullable: true
-            encryption-algorithm:
-              type: string
-              enum:
-                - AES_256
-                - RSAES_OAEP_SHA_256
-              description: The encryption algorithm the destination key must use. Validated against the key's actual cryptographic profile. Required for asymmetric keys. Symmetric keys use AES_256 when it is omitted.
+      required:
+        - source
+        - destination
+      type: object
     create-deployment-request:
       description: Deploy an AI model onto a set of GPUs
       properties:
@@ -12416,17 +12487,17 @@ components:
         - created-at
         - updated-at
     key-store-proxy:
-      type: object
+      properties:
+        auth:
+          $ref: '#/components/schemas/key-store-proxy-auth'
+        endpoint:
+          description: Public URL used to route communication to the customer-managed XKS proxy. Its host must resolve to a public IP address.
+          format: uri
+          type: string
       required:
         - endpoint
         - auth
-      properties:
-        endpoint:
-          type: string
-          format: uri
-          description: Public URL used to route communication to the customer-managed XKS proxy. Its host must resolve to a public IP address.
-        auth:
-          $ref: '#/components/schemas/key-store-proxy-auth'
+      type: object
     dbaas-user-thanos-secrets:
       type: object
       properties:
@@ -12444,15 +12515,15 @@ components:
         - rfc3164
         - rfc5424
     list-kms-keys-response:
-      type: object
-      required:
-        - kms-keys
       properties:
         kms-keys:
-          type: array
+          description: An array containing metadata entries for all available keys for your organization in the requested zone.
           items:
             $ref: '#/components/schemas/list-kms-keys-response-entry'
-          description: An array containing metadata entries for all available keys for your organization in the requested zone.
+          type: array
+      required:
+        - kms-keys
+      type: object
     dbaas-service-backup:
       type: object
       properties:
@@ -13012,16 +13083,23 @@ paths:
               schema:
                 $ref: '#/components/schemas/success-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Not Found: The request was rejected because no key store with the given id exists in the organization.
-
-            Bad Request: The request was rejected because of an invalid path parameter.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-store-not-found` (Key store not found): The request was rejected because no key store with the given id exists in the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Disconnects an External Key Store and suspends periodic proxy health checks; keys backed by this store remain intact but cannot be used for cryptographic operations until it is reconnected.
       parameters:
         - in: path
@@ -13178,26 +13256,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/disable-kms-key-rotation-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Key Not Found: The request was rejected because the specified KMS Key could not be found.
-
-            Not on Default: The request was rejected because the operation is not allowed on the default key.
-
-            Not on Replica: The request was rejected because the operation is not allowed on a replica.
-
-            Key is Pending Deletion: The request was rejected because it was performed on a key that is pending deletion.
-
-            Key is Disabled: The request was rejected because the specified KMS key is disabled.
-
-            Invalid Usage: The request was rejected because the operation is only allowed on symmetric keys with usage "encrypt-decrypt".
-
-            Conflict: The request was rejected because the automatic rotation is already enabled for this KMS Key.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
+            - `#/problems/kms/invalid-origin` (Invalid origin): The request was rejected because the operation is not allowed on keys from external key stores.
+            - `#/problems/kms/invalid-usage` (Invalid usage): The request was rejected because the operation is only allowed on symmetric keys with usage "encrypt-decrypt".
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-not-found` (Key not found): The request was rejected because the specified KMS Key could not be found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/duplicate-rotation-call` (Duplicate rotation call not allowed): The request was rejected because the automatic rotation is already disabled for this KMS Key.
+            - `#/problems/kms/key-disabled` (Key is disabled): The request was rejected because the specified KMS key is disabled.
+            - `#/problems/kms/not-allowed-on-default-key` (Operation not allowed on default key): The request was rejected because the operation is not allowed on the default key.
+            - `#/problems/kms/not-allowed-on-replica` (Operation not allowed on replica): The request was rejected because the operation is not allowed on a replica.
+            - `#/problems/kms/pending-deletion` (Operation not allowed on pending key deletion): The request was rejected because it was performed on a key that is pending deletion.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Disable the periodic rotation of a KMS Key.
       parameters:
         - in: path
@@ -14027,14 +14117,23 @@ paths:
               schema:
                 $ref: '#/components/schemas/get-kms-key-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Key Not Found: The request was rejected because the specified KMS Key could not be found.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-not-found` (Key not found): The request was rejected because the specified KMS Key could not be found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Retrieve KMS Key details.
       parameters:
         - in: path
@@ -15352,6 +15451,62 @@ paths:
               required:
                 - instance
       operationId: attach-block-storage-volume-to-instance
+  /kms-key/{id}/update-description:
+    post:
+      tags:
+        - kms-key
+      responses:
+        "200":
+          description: Key description updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/success-response'
+        "400":
+          description: |-
+            Possible error types:
+
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-not-found` (Key not found): The request was rejected because the specified KMS Key could not be found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/not-allowed-on-default-key` (Operation not allowed on default key): The request was rejected because the operation is not allowed on the default key.
+            - `#/problems/kms/not-allowed-on-replica` (Operation not allowed on replica): The request was rejected because the operation is not allowed on a replica.
+            - `#/problems/kms/pending-deletion` (Operation not allowed on pending key deletion): The request was rejected because it was performed on a key that is pending deletion.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      description: Updates the description of a KMS Key. On a multi-zone key, the change is propagated to its replicas.
+      parameters:
+        - in: path
+          required: true
+          name: id
+          schema:
+            type: string
+            format: uuid
+      summary: Update KMS Key Description
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/update-kms-key-description-request'
+      operationId: update-kms-key-description
   /kms-key/{id}/enable:
     post:
       tags:
@@ -15364,16 +15519,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/success-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Key Not Found: The request was rejected because the specified KMS Key could not be found.
-
-            Key is Pending Deletion: The request was rejected because it was performed on a key that is pending deletion.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-not-found` (Key not found): The request was rejected because the specified KMS Key could not be found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/pending-deletion` (Operation not allowed on pending key deletion): The request was rejected because it was performed on a key that is pending deletion.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Enables a KMS Key by setting its state to "enabled". It restores the ability to fully use the KMS key for cryptographic operations and key lifecycle operations.
       parameters:
         - in: path
@@ -16071,14 +16242,23 @@ paths:
               schema:
                 $ref: '#/components/schemas/list-kms-key-rotations-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Key Not Found: The request was rejected because the specified KMS Key could not be found.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-not-found` (Key not found): The request was rejected because the specified KMS Key could not be found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: List all the key material versions of a KMS Key.
       parameters:
         - in: path
@@ -16101,18 +16281,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/get-key-store-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Not Found: The request was rejected because no key store with the given id exists in the organization.
-
-            Bad Request: The request was rejected because of an invalid path parameter.
-
-            Conflict: The request was rejected because the key store was concurrently modified. Retry with the latest state.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-store-not-found` (Key store not found): The request was rejected because no key store with the given id exists in the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-store-must-be-disconnected` (Key store must be disconnected): The request was rejected because the proxy endpoint of a key store can only be changed while it is disconnected.
+            - `#/problems/kms/key-store-proxy-request-failed` (Key store proxy request failed): The request was rejected because the request to the customer-managed XKS proxy failed. The detail names the error of the proxy, with its message, when available.
+            - `#/problems/kms/key-store-proxy-unhealthy` (Key store proxy is unhealthy): The request was rejected because the customer-managed XKS proxy failed its health check, or reported every external key manager as unavailable.
+            - `#/problems/kms/key-store-state-changed` (Key store state changed): The request was rejected because the key store was concurrently modified. Retry with the latest state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Updates an External Key Store with a new description, endpoint, or credentials.
       parameters:
         - in: path
@@ -17007,28 +17204,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/enable-kms-key-rotation-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Key Not Found: The request was rejected because the specified KMS Key could not be found.
-
-            Not on Default: The request was rejected because the operation is not allowed on the default key.
-
-            Not on Replica: The request was rejected because the operation is not allowed on a replica.
-
-            Key is Pending Deletion: The request was rejected because it was performed on a key that is pending deletion.
-
-            Key is Disabled: The request was rejected because the specified KMS key is disabled.
-
-            Invalid Usage: The request was rejected because the operation is only allowed on symmetric keys with usage "encrypt-decrypt".
-
-            Conflict: The request was rejected because the automatic rotation is already enabled for this KMS Key.
-
-            Bad Request: The request was rejected because of an invalid request body or path parameter.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
+            - `#/problems/kms/invalid-origin` (Invalid origin): The request was rejected because the operation is not allowed on keys from external key stores.
+            - `#/problems/kms/invalid-usage` (Invalid usage): The request was rejected because the operation is only allowed on symmetric keys with usage "encrypt-decrypt".
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-not-found` (Key not found): The request was rejected because the specified KMS Key could not be found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/duplicate-rotation-call` (Duplicate rotation call not allowed): The request was rejected because the automatic rotation is already enabled for this KMS Key.
+            - `#/problems/kms/key-disabled` (Key is disabled): The request was rejected because the specified KMS key is disabled.
+            - `#/problems/kms/not-allowed-on-default-key` (Operation not allowed on default key): The request was rejected because the operation is not allowed on the default key.
+            - `#/problems/kms/not-allowed-on-replica` (Operation not allowed on replica): The request was rejected because the operation is not allowed on a replica.
+            - `#/problems/kms/pending-deletion` (Operation not allowed on pending key deletion): The request was rejected because it was performed on a key that is pending deletion.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Enable the periodic rotation of a KMS Key.
       parameters:
         - in: path
@@ -17182,18 +17389,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/get-public-key-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Key Not Found: The request was rejected because the specified KMS Key could not be found.
-
-            Key is Disabled: The request was rejected because the specified KMS Key is disabled (or pending deletion).
-
-            Invalid Usage: The request was rejected because the specified KMS Key does not have public key material (its key-spec is symmetric).
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
+            - `#/problems/kms/invalid-usage` (Invalid usage): The request was rejected because the specified KMS Key does not have public key material (its key-spec is symmetric).
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-not-found` (Key not found): The request was rejected because the specified KMS Key could not be found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-disabled` (Key is disabled): The request was rejected because the specified KMS Key is disabled (or pending deletion).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Retrieve the public key material of an asymmetric KMS key.
       parameters:
         - in: path
@@ -17667,18 +17889,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/list-key-stores-response-entry'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Name Conflict: The request was rejected because a key store with the same name already exists in the organization.
-
-            Key Store Proxy Unhealthy: The request was rejected because the customer-managed XKS proxy failed its health check.
-
-            Bad Request: The request was rejected because of an invalid request body, path parameter, proxy endpoint, or proxy credentials.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-store-already-exists` (Key store already exists): The request was rejected because a key store with the same id already exists in the organization.
+            - `#/problems/kms/key-store-name-already-exists` (Key store name already exists): The request was rejected because a key store with the same name already exists in the organization.
+            - `#/problems/kms/key-store-proxy-request-failed` (Key store proxy request failed): The request was rejected because the request to the customer-managed XKS proxy failed. The detail names the error of the proxy, with its message, when available.
+            - `#/problems/kms/key-store-proxy-unhealthy` (Key store proxy is unhealthy): The request was rejected because the customer-managed XKS proxy failed its health check, or reported every external key manager as unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Create an External Key Store after validating the configured customer-managed XKS proxy.
       parameters: []
       summary: '[BETA] Create Key Store'
@@ -17700,14 +17930,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/list-key-stores-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Bad Request: The request was rejected because of an invalid path parameter.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
       description: Lists all key stores configured for an organization.
       parameters: []
       summary: '[BETA] List Key Stores'
@@ -18223,20 +18453,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/sign-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Key Not Found: The request was rejected because the specified KMS Key could not be found.
-
-            Key is Disabled: The request was rejected because the specified KMS Key is disabled (or pending deletion).
-
-            Invalid Usage: The request was rejected because the operation is only allowed on keys with usage "sign-verify".
-
-            Invalid Argument: The request was rejected because `message-type`, `message`, or `signing-algorithm` is invalid.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
+            - `#/problems/kms/invalid-usage` (Invalid usage): The request was rejected because the operation is only allowed on keys with usage "sign-verify".
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-not-found` (Key not found): The request was rejected because the specified KMS Key could not be found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-disabled` (Key is disabled): The request was rejected because the specified KMS Key is disabled (or pending deletion).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Signs a message or digest using a KMS key with usage `sign-verify`.
       parameters:
         - in: path
@@ -18505,24 +18748,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/rotate-kms-key-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Key Not Found: The request was rejected because the specified KMS Key could not be found.
-
-            Key is Pending Deletion: The request was rejected because it was performed on a key that is pending deletion.
-
-            Not on a Replica: The request was rejected because the operation is not allowed on a replica.
-
-            Invalid Usage: The request was rejected because the operation is only allowed on symmetric keys with usage "encrypt-decrypt".
-
-            Key is Disabled: The request was rejected because the specified KMS key is disabled.
-
-            Manual Rotation Limit: The request was rejected because you reached your limit of 10 manual rotations per key for this KMS key.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
+            - `#/problems/kms/invalid-origin` (Invalid origin): The request was rejected because the operation is not allowed on keys from external key stores.
+            - `#/problems/kms/invalid-usage` (Invalid usage): The request was rejected because the operation is only allowed on symmetric keys with usage "encrypt-decrypt".
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-not-found` (Key not found): The request was rejected because the specified KMS Key could not be found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-disabled` (Key is disabled): The request was rejected because the specified KMS key is disabled.
+            - `#/problems/kms/manual-rotation-limit` (Maximum rotation limit exceeded): The request was rejected because you reached your limit of 10 manual rotations per key for this KMS key.
+            - `#/problems/kms/not-allowed-on-default-key` (Operation not allowed on default key): The request was rejected because the default key can not be rotated manually.
+            - `#/problems/kms/not-allowed-on-replica` (Operation not allowed on replica): The request was rejected because the operation is not allowed on a replica.
+            - `#/problems/kms/pending-deletion` (Operation not allowed on pending key deletion): The request was rejected because it was performed on a key that is pending deletion.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Performs an immediate rotation of the key material for a symmetric key.
       parameters:
         - in: path
@@ -18545,18 +18802,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/success-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Not Found: The request was rejected because no key store with the given id exists in the organization.
-
-            Key Store Proxy Unhealthy: The request was rejected because the customer-managed XKS proxy failed its health check.
-
-            Bad Request: The request was rejected because of an invalid path parameter.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-store-not-found` (Key store not found): The request was rejected because no key store with the given id exists in the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-store-proxy-request-failed` (Key store proxy request failed): The request was rejected because the request to the customer-managed XKS proxy failed. The detail names the error of the proxy, with its message, when available.
+            - `#/problems/kms/key-store-proxy-unhealthy` (Key store proxy is unhealthy): The request was rejected because the customer-managed XKS proxy failed its health check, or reported every external key manager as unavailable.
+            - `#/problems/kms/key-store-state-changed` (Key store state changed): The request was rejected because the key store was concurrently modified. Retry with the latest state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Connects an External Key Store once its customer-managed XKS proxy passes a health check, then resumes periodic proxy health checks and lets keys backed by this store be used for cryptographic operations.
       parameters:
         - in: path
@@ -19122,18 +19395,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/success-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Not Found: The request was rejected because no key store with the given id exists in the organization.
-
-            Key Store Is Referenced: The request was rejected because one or more KMS keys reference the key store.
-
-            Bad Request: The request was rejected because of an invalid path parameter.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-store-not-found` (Key store not found): The request was rejected because no key store with the given id exists in the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-store-referenced` (Key store is referenced): The request was rejected because one or more KMS keys reference the key store.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Deletes an External Key Store when no KMS keys reference it.
       parameters:
         - in: path
@@ -19155,16 +19442,23 @@ paths:
               schema:
                 $ref: '#/components/schemas/get-key-store-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Not Found: The request was rejected because no key store with the given id exists in the organization.
-
-            Bad Request: The request was rejected because of an invalid path parameter.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-store-not-found` (Key store not found): The request was rejected because no key store with the given id exists in the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Fetch an External Key Store including its latest XKS health observation when available.
       parameters:
         - in: path
@@ -19392,28 +19686,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/decrypt-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Key Not Found: The request was rejected because the specified KMS Key could not be found.
-
-            Key is Disabled: The request was rejected because the specified KMS key is disabled.
-
-            Invalid Usage: The request was rejected because the operation is not allowed for this key's usage.
-
-            Invalid Algorithm: The request was rejected because the specified encryption algorithm does not match the key's cryptographic profile.
-
-            Invalid Ciphertext: The request was rejected because the ciphertext is malformed, was not produced by the specified KMS Key, or could not be authenticated (for example, because of a mismatched encryption context).
-
-            [BETA] Key Store Not Found: The request was rejected because the external key store of the specified KMS Key could not be found.
-
-            [BETA] Key Store Disconnected: The request was rejected because the external key store of the specified KMS Key is disconnected.
-
-            [BETA] Key Store Proxy Request Failed: The request was rejected because the request to the external key store proxy failed.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
+            - `#/problems/kms/invalid-algorithm` (Invalid encryption algorithm): The request was rejected because the specified encryption algorithm does not match the key's cryptographic profile.
+            - `#/problems/kms/invalid-ciphertext` (Invalid ciphertext): The request was rejected because the ciphertext is invalid or was not produced by the specified KMS key.
+            - `#/problems/kms/invalid-usage` (Invalid usage): The request was rejected because the operation is not allowed for this key's usage or key-spec.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-not-found` (Key not found): The request was rejected because the specified KMS Key could not be found.
+            - `#/problems/kms/key-store-not-found` (Key store not found): The request was rejected because no key store with the given id exists in the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-disabled` (Key is disabled): The request was rejected because the specified KMS key is disabled.
+            - `#/problems/kms/key-store-disconnected` (Key store is disconnected): The request was rejected because the external key store backing the KMS key is disconnected.
+            - `#/problems/kms/key-store-proxy-request-failed` (Key store proxy request failed): The request was rejected because the request to the customer-managed XKS proxy failed. The detail names the error of the proxy, with its message, when available.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Decrypts a ciphertext.
       parameters:
         - in: path
@@ -20053,18 +20357,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/success-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Key Not Found: The request was rejected because the specified KMS Key could not be found.
-
-            Key is Pending Deletion: The request was rejected because it was performed on a key that is pending deletion.
-
-            Not on Default: The request was rejected because the operation is not allowed on the default key.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-not-found` (Key not found): The request was rejected because the specified KMS Key could not be found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/not-allowed-on-default-key` (Operation not allowed on default key): The request was rejected because the operation is not allowed on the default key.
+            - `#/problems/kms/pending-deletion` (Operation not allowed on pending key deletion): The request was rejected because it was performed on a key that is pending deletion.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Disables a KMS Key by setting its state to "disabled". This prevents the use of the KMS key for cryptographic and key lifecycle operations.
       parameters:
         - in: path
@@ -20703,26 +21022,37 @@ paths:
               schema:
                 $ref: '#/components/schemas/encrypt-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Key Not Found: The request was rejected because the specified KMS Key could not be found.
-
-            Key is Disabled: The request was rejected because the specified KMS key is disabled.
-
-            Invalid Usage: The request was rejected because the operation is not allowed for this key's usage.
-
-            Invalid Algorithm: The request was rejected because the specified encryption algorithm does not match the key's cryptographic profile.
-
-            [BETA] Key Store Not Found: The request was rejected because the external key store of the specified KMS Key could not be found.
-
-            [BETA] Key Store Disconnected: The request was rejected because the external key store of the specified KMS Key is disconnected.
-
-            [BETA] Key Store Proxy Request Failed: The request was rejected because the request to the external key store proxy failed.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
+            - `#/problems/kms/invalid-algorithm` (Invalid encryption algorithm): The request was rejected because the specified encryption algorithm does not match the key's cryptographic profile.
+            - `#/problems/kms/invalid-usage` (Invalid usage): The request was rejected because the operation is not allowed for this key's usage or key-spec.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-not-found` (Key not found): The request was rejected because the specified KMS Key could not be found.
+            - `#/problems/kms/key-store-not-found` (Key store not found): The request was rejected because no key store with the given id exists in the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-disabled` (Key is disabled): The request was rejected because the specified KMS key is disabled.
+            - `#/problems/kms/key-store-disconnected` (Key store is disconnected): The request was rejected because the external key store backing the KMS key is disconnected.
+            - `#/problems/kms/key-store-proxy-request-failed` (Key store proxy request failed): The request was rejected because the request to the customer-managed XKS proxy failed. The detail names the error of the proxy, with its message, when available.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Encrypts a plaintext.
       parameters:
         - in: path
@@ -21150,7 +21480,7 @@ paths:
                   description: Control plane Kubernetes version
                 allowed-networks:
                   $ref: '#/components/schemas/sks-cluster-allowed-networks'
-                  description: 'EXPERIMENTAL: List of ranges of allowed IPs using CIDR notation. Defaults to `["0.0.0.0/0"]`, allowing access to all IPs. (default: ["0.0.0.0/0"])'
+                  description: 'List of ranges of allowed IPs using CIDR notation. Defaults to `["0.0.0.0/0"]`, allowing access to all IPs. (default: ["0.0.0.0/0"])'
               required:
                 - name
                 - level
@@ -21476,7 +21806,7 @@ paths:
                   description: Kubernetes Audit Log Configuration
                 allowed-networks:
                   $ref: '#/components/schemas/sks-cluster-allowed-networks'
-                  description: 'EXPERIMENTAL: List of ranges of allowed IPs using CIDR notation. Defaults to `["0.0.0.0/0"]`, allowing access to all IPs. (default: ["0.0.0.0/0"])'
+                  description: 'List of ranges of allowed IPs using CIDR notation. Defaults to `["0.0.0.0/0"]`, allowing access to all IPs. (default: ["0.0.0.0/0"])'
       operationId: update-sks-cluster
   /quota:
     get:
@@ -22385,24 +22715,37 @@ paths:
               schema:
                 $ref: '#/components/schemas/create-kms-key-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Name Conflict: The request was rejected because a key with the same name already exists in the target zone.
-
-            [BETA] Key Store Not Found: The request was rejected because the specified external key store could not be found.
-
-            [BETA] Key Store Disconnected: The request was rejected because the specified external key store is disconnected.
-
-            [BETA] Key Store Proxy Request Failed: The request was rejected because the request to the external key store proxy failed, or because the external key is not enabled or does not support encrypt and decrypt.
-
-            [BETA] Key Store State Changed: The request was rejected because the external key store was modified concurrently while the key was being created. The request can be retried.
-
-            Bad Request: The request was rejected because of an invalid request body or path parameter.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
+            - `#/problems/kms/invalid-usage` (Invalid usage): The request was rejected because the operation is not allowed for this key's usage or key-spec.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-store-not-found` (Key store not found): The request was rejected because no key store with the given id exists in the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-already-exists` (Key already exists): The request was rejected because a key with the same id already exists in the target zone.
+            - `#/problems/kms/key-name-already-exists` (Key name already exists): The request was rejected because a key with the same name already exists in the target zone.
+            - `#/problems/kms/key-store-disconnected` (Key store is disconnected): The request was rejected because the external key store backing the KMS key is disconnected.
+            - `#/problems/kms/key-store-proxy-request-failed` (Key store proxy request failed): The request was rejected because the request to the customer-managed XKS proxy failed. The detail names the error of the proxy, with its message, when available.
+            - `#/problems/kms/key-store-state-changed` (Key store state changed): The request was rejected because the key store was concurrently modified. Retry with the latest state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Create a customer-managed unique KMS Key in your organization. A KMS Key is a logical representation of a cryptographic key material. It also includes metadata such as a UUID, a name and its state.
       parameters: []
       summary: Create KMS Key
@@ -22424,14 +22767,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/list-kms-keys-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Bad Request: The request was rejected because of an invalid request body or path parameter.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
       description: Lists all KMS Keys in your organization in a given zone.
       parameters: []
       summary: List KMS Keys
@@ -23243,20 +23586,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/schedule-kms-key-deletion-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Key Not Found: The request was rejected because the specified KMS Key could not be found.
-
-            Not on Default: The request was rejected because the operation is not allowed on the default key.
-
-            Not on Replica: The request was rejected because the operation is not allowed on a replica.
-
-            Bad Request: The request was rejected because of an invalid request body or path parameter.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-not-found` (Key not found): The request was rejected because the specified KMS Key could not be found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/not-allowed-on-default-key` (Operation not allowed on default key): The request was rejected because the operation is not allowed on the default key.
+            - `#/problems/kms/not-allowed-on-replica` (Operation not allowed on replica): The request was rejected because the operation is not allowed on a replica.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Schedules a KMS key for deletion after a delay. You can specify a delay of 7-30 days.
       parameters:
         - in: path
@@ -23865,34 +24221,40 @@ paths:
               schema:
                 $ref: '#/components/schemas/re-encrypt-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Key Not Found: The request was rejected because the specified KMS Key could not be found.
-
-            Key is Disabled: The request was rejected because the specified KMS key is disabled.
-
-            Not on Default: The request was rejected because the operation is not allowed on the default key.
-
-            Invalid Usage: The request was rejected because the operation is not allowed for this key's usage.
-
-            Invalid Algorithm: The request was rejected because the specified encryption algorithm does not match the key's cryptographic profile.
-
-            Key Family Mismatch: The request was rejected because the source and destination keys do not belong to the same key family.
-
-            Invalid Ciphertext: The request was rejected because the source ciphertext is malformed, was not produced by the source KMS Key, or could not be authenticated (for example, because of a mismatched encryption context).
-
-            [BETA] Key Store Not Found: The request was rejected because the external key store of the source or destination KMS Key could not be found.
-
-            [BETA] Key Store Disconnected: The request was rejected because the external key store of the source or destination KMS Key is disconnected.
-
-            [BETA] Key Store Proxy Request Failed: The request was rejected because the request to the external key store proxy failed.
-
-            Bad Request: The request was rejected because of an invalid request body or path parameter.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
+            - `#/problems/kms/invalid-algorithm` (Invalid encryption algorithm): The request was rejected because the specified encryption algorithm does not match the key's cryptographic profile.
+            - `#/problems/kms/invalid-ciphertext` (Invalid ciphertext): The request was rejected because the ciphertext is invalid or was not produced by the specified KMS key.
+            - `#/problems/kms/invalid-usage` (Invalid usage): The request was rejected because the operation is not allowed for this key's usage or key-spec.
+            - `#/problems/kms/key-family-mismatch` (Key family mismatch): The request was rejected because the source and destination keys do not belong to the same key family.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-not-found` (Key not found): The request was rejected because the specified KMS Key could not be found.
+            - `#/problems/kms/key-store-not-found` (Key store not found): The request was rejected because no key store with the given id exists in the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-disabled` (Key is disabled): The request was rejected because the specified KMS key is disabled.
+            - `#/problems/kms/key-store-disconnected` (Key store is disconnected): The request was rejected because the external key store backing the KMS key is disconnected.
+            - `#/problems/kms/key-store-proxy-request-failed` (Key store proxy request failed): The request was rejected because the request to the customer-managed XKS proxy failed. The detail names the error of the proxy, with its message, when available.
+            - `#/problems/kms/not-allowed-on-default-key` (Operation not allowed on default key): The request was rejected because the operation is not allowed on the default key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Decrypts an existing ciphertext using its original key material and re-encrypts the underlying plaintext using a specified KMS key or the latest key material of the same KMS Key. Source and destination keys must belong to the same key family. IAM policies are evaluated for both the source and the destination key.
       parameters:
         - in: path
@@ -24988,22 +25350,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/verify-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Key Not Found: The request was rejected because the specified KMS Key could not be found.
-
-            Key is Disabled: The request was rejected because the specified KMS Key is disabled (or pending deletion).
-
-            Invalid Usage: The request was rejected because the operation is only allowed on keys with usage "sign-verify".
-
-            Invalid Argument: The request was rejected because `message-type`, `message`, or `signing-algorithm` is invalid.
-
-            Invalid Signature: The request was rejected because `signature` is not a valid signature for `message` under this key.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
+            - `#/problems/kms/invalid-signature` (Invalid signature): The request was rejected because `signature` is not a valid signature for `message` under this key.
+            - `#/problems/kms/invalid-usage` (Invalid usage): The request was rejected because the operation is only allowed on keys with usage "sign-verify".
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-not-found` (Key not found): The request was rejected because the specified KMS Key could not be found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-disabled` (Key is disabled): The request was rejected because the specified KMS Key is disabled (or pending deletion).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Verifies a signature against the public key of a KMS key with usage `sign-verify`.
       parameters:
         - in: path
@@ -25122,24 +25496,36 @@ paths:
               schema:
                 $ref: '#/components/schemas/success-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Key Not Found: The request was rejected because the specified KMS Key could not be found.
-
-            Key is Pending Deletion: The request was rejected because it was performed on a key that is pending deletion.
-
-            Not on Default: The request was rejected because the operation is not allowed on the default key.
-
-            Not Multizone: The request was rejected because the KMS key is not a multi-zone key.
-
-            Conflict: The request was rejected because the key is already replicated in the target zone.
-
-            Invalid Argument: The request was rejected because the target zone is invalid.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-not-found` (Key not found): The request was rejected because the specified KMS Key could not be found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-already-exists` (Key already exists): The request was rejected because the key is already replicated in the target zone.
+            - `#/problems/kms/key-not-multi-zone` (Replication allowed on multi-zone keys only): The request was rejected because the KMS key is not a multi-zone key.
+            - `#/problems/kms/not-allowed-on-default-key` (Operation not allowed on default key): The request was rejected because the operation is not allowed on the default key.
+            - `#/problems/kms/not-allowed-on-replica` (Operation not allowed on replica): The request was rejected because the operation is not allowed on a replica.
+            - `#/problems/kms/pending-deletion` (Operation not allowed on pending key deletion): The request was rejected because it was performed on a key that is pending deletion.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Replicate a KMS key to a target zone.
       parameters:
         - in: path
@@ -25725,18 +26111,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/success-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Key Not Found: The request was rejected because the specified KMS Key could not be found.
-
-            Not on Replica: The request was rejected because the operation is not allowed on a replica.
-
-            Not Pending Deletion: The request was rejected because the key is not pending deletion.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-not-found` (Key not found): The request was rejected because the specified KMS Key could not be found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/deletion-already-in-progress` (Key deletion already started): The request was rejected because the deletion of the key has already started and can no longer be canceled.
+            - `#/problems/kms/key-not-pending-deletion` (Key is not pending deletion): The request was rejected because the deletion of the key is not scheduled.
+            - `#/problems/kms/not-allowed-on-replica` (Operation not allowed on replica): The request was rejected because the operation is not allowed on a replica.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Cancels the scheduled deletion of a KMS Key.
       parameters:
         - in: path
@@ -25759,24 +26161,37 @@ paths:
               schema:
                 $ref: '#/components/schemas/generate-data-key-response'
         "400":
-          description: |
-            Errors
+          description: |-
+            Possible error types:
 
-            Key Not Found: The request was rejected because the specified KMS Key could not be found.
-
-            Key is Disabled: The request was rejected because the specified KMS key is disabled.
-
-            Invalid Usage: The request was rejected because the operation is only allowed on symmetric keys with usage "encrypt-decrypt".
-
-            [BETA] Key Store Not Found: The request was rejected because the external key store of the specified KMS Key could not be found.
-
-            [BETA] Key Store Disconnected: The request was rejected because the external key store of the specified KMS Key is disconnected.
-
-            [BETA] Key Store Proxy Request Failed: The request was rejected because the request to the external key store proxy failed.
+            - `#/problems/invalid-request` (The request is not valid.): The request does not match the specification of the operation, see the errors member.
+            - `#/problems/kms/invalid-algorithm` (Invalid encryption algorithm): The request was rejected because the specified encryption algorithm does not match the key's cryptographic profile.
+            - `#/problems/kms/invalid-usage` (Invalid usage): The request was rejected because the operation is only allowed on symmetric keys with usage "encrypt-decrypt".
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/error-response'
+                $ref: '#/components/schemas/Problem'
+        "404":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-not-found` (Key not found): The request was rejected because the specified KMS Key could not be found.
+            - `#/problems/kms/key-store-not-found` (Key store not found): The request was rejected because no key store with the given id exists in the organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: |-
+            Possible error types:
+
+            - `#/problems/kms/key-disabled` (Key is disabled): The request was rejected because the specified KMS key is disabled.
+            - `#/problems/kms/key-store-disconnected` (Key store is disconnected): The request was rejected because the external key store backing the KMS key is disconnected.
+            - `#/problems/kms/key-store-proxy-request-failed` (Key store proxy request failed): The request was rejected because the request to the customer-managed XKS proxy failed. The detail names the error of the proxy, with its message, when available.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
       description: Generate a Data Encryption Key from a given KMS Key.
       parameters:
         - in: path
@@ -26033,6 +26448,224 @@ paths:
                   $ref: '#/components/schemas/dbaas-user-password'
                   description: New password
       operationId: reset-dbaas-postgres-user-password
+x-problems:
+  types:
+    invalid-request:
+      status: 400
+      title: The request is not valid.
+    kms/key-store-not-found:
+      description: The request was rejected because no key store with the given id exists in the organization.
+      parent: not-found
+      status: 404
+      title: Key store not found
+    kms/key-already-exists:
+      description: The request was rejected because a key with the same id already exists in the target zone.
+      parent: conflict
+      status: 409
+      title: Key already exists
+    internal:
+      status: 500
+      title: Internal Server Error
+    kms/key-store-proxy-unhealthy:
+      description: The request was rejected because the customer-managed XKS proxy failed its health check, or reported every external key manager as unavailable.
+      parent: conflict
+      status: 409
+      title: Key store proxy is unhealthy
+    kms/manual-rotation-limit:
+      description: The request was rejected because the limit of manual rotations of the KMS key is reached.
+      parent: conflict
+      status: 409
+      title: Maximum rotation limit exceeded
+    authentication:
+      status: 401
+      title: Authentication is required.
+    kms/invalid-algorithm:
+      description: The request was rejected because the specified encryption algorithm does not match the key's cryptographic profile.
+      parent: invalid-request
+      status: 400
+      title: Invalid encryption algorithm
+    kms/pending-deletion:
+      description: The request was rejected because it was performed on a key that is pending deletion.
+      parent: conflict
+      status: 409
+      title: Operation not allowed on pending key deletion
+    kms/invalid-usage:
+      description: The request was rejected because the operation is not allowed for this key's usage or key-spec.
+      parent: invalid-request
+      status: 400
+      title: Invalid usage
+    kms/resources-still-exist:
+      description: The request was rejected because the organization still has KMS keys or external key stores other than its default key.
+      parent: conflict
+      status: 409
+      title: Resource Still Exist
+    kms/key-store-referenced:
+      description: The request was rejected because one or more KMS keys reference the key store.
+      parent: conflict
+      status: 409
+      title: Key store is referenced
+    kms/root-key-rewrap-not-enabled:
+      description: The request was rejected because root key rewrap is not enabled in this deployment.
+      parent: conflict
+      status: 409
+      title: Root key rewrap is not enabled
+    kms/deletion-already-in-progress:
+      description: The request was rejected because the deletion of the key has already started and can no longer be canceled.
+      parent: conflict
+      status: 409
+      title: Key deletion already started
+    kms/dlq-entry-not-found:
+      description: The request was rejected because the specified dead letter queue entry could not be found.
+      parent: not-found
+      status: 404
+      title: DLQ entry not found
+    kms/key-store-must-be-disconnected:
+      description: The request was rejected because the proxy endpoint of a key store can only be changed while it is disconnected.
+      parent: conflict
+      status: 409
+      title: Key store must be disconnected
+    kms/key-not-found:
+      description: The request was rejected because the specified KMS Key could not be found.
+      parent: not-found
+      status: 404
+      title: Key not found
+    kms/key-not-multi-zone:
+      description: The request was rejected because the KMS key is not a multi-zone key.
+      parent: conflict
+      status: 409
+      title: Replication allowed on multi-zone keys only
+    kms/key-store-state-changed:
+      description: The request was rejected because the key store was concurrently modified. Retry with the latest state.
+      parent: conflict
+      status: 409
+      title: Key store state changed
+    kms/key-name-already-exists:
+      description: The request was rejected because a key with the same name already exists in the target zone.
+      parent: conflict
+      status: 409
+      title: Key name already exists
+    kms/key-not-pending-deletion:
+      description: The request was rejected because the deletion of the key is not scheduled.
+      parent: conflict
+      status: 409
+      title: Key is not pending deletion
+    kms/duplicate-rotation-call:
+      description: The request was rejected because the automatic rotation of the KMS key is already in the requested state.
+      parent: conflict
+      status: 409
+      title: Duplicate rotation call not allowed
+    not-found:
+      status: 404
+      title: The resource is not found.
+    kms/key-family-mismatch:
+      description: The request was rejected because the source and destination keys do not belong to the same key family.
+      parent: invalid-request
+      status: 400
+      title: Key family mismatch
+    kms/not-allowed-on-replica:
+      description: The request was rejected because the operation is not allowed on a replica.
+      parent: conflict
+      status: 409
+      title: Operation not allowed on replica
+    rate-limited:
+      status: 429
+      title: Too many requests.
+    conflict:
+      status: 409
+      title: The request conflicts with the current state.
+    timeout:
+      status: 504
+      title: The request timed out.
+    kms/key-store-proxy-request-failed:
+      description: The request was rejected because the request to the customer-managed XKS proxy failed. The detail names the error of the proxy, with its message, when available.
+      parent: conflict
+      status: 409
+      title: Key store proxy request failed
+    method-not-allowed:
+      status: 405
+      title: The method is not allowed for this resource.
+    kms/invalid-signature:
+      description: The request was rejected because `signature` is not a valid signature for `message` under this key.
+      parent: invalid-request
+      status: 400
+      title: Invalid signature
+    kms/key-store-disconnected:
+      description: The request was rejected because the external key store backing the KMS key is disconnected.
+      parent: conflict
+      status: 409
+      title: Key store is disconnected
+    kms/rewrap-already-finished:
+      description: The request was rejected because the root key rewrap operation has already finished and can no longer be canceled.
+      parent: conflict
+      status: 409
+      title: Rewrap already finished
+    kms/rewrap-already-in-progress:
+      description: The request was rejected because a rewrap operation is already in progress for the source root key version but does not match the requested scope.
+      parent: conflict
+      status: 409
+      title: Rewrap already in progress
+    kms/not-allowed-on-primary:
+      description: The request was rejected because the operation is not allowed on the primary key of a multi-zone key.
+      parent: conflict
+      status: 409
+      title: Operation not allowed on primary
+    kms/invalid-origin:
+      description: The request was rejected because the operation is not allowed on keys from external key stores.
+      parent: invalid-request
+      status: 400
+      title: Invalid origin
+    kms/invalid-ciphertext:
+      description: The request was rejected because the ciphertext is invalid or was not produced by the specified KMS key.
+      parent: invalid-request
+      status: 400
+      title: Invalid ciphertext
+    kms/recovery-bundle-not-allowed:
+      description: The request was rejected because the export of recovery bundles is not configured or authorized for the organization.
+      parent: forbidden
+      status: 403
+      title: Recovery bundle not allowed
+    unavailable:
+      status: 503
+      title: The service is temporarily unavailable.
+    forbidden:
+      status: 403
+      title: Access is denied.
+    kms/not-default-key-zone:
+      description: The request was rejected because default keys are created in another zone.
+      parent: conflict
+      status: 409
+      title: Not the default key zone
+    kms/key-store-already-exists:
+      description: The request was rejected because a key store with the same id already exists in the organization.
+      parent: conflict
+      status: 409
+      title: Key store already exists
+    kms/key-store-name-already-exists:
+      description: The request was rejected because a key store with the same name already exists in the organization.
+      parent: conflict
+      status: 409
+      title: Key store name already exists
+    kms/not-allowed-on-default-key:
+      description: The request was rejected because the operation is not allowed on the default key.
+      parent: conflict
+      status: 409
+      title: Operation not allowed on default key
+    kms/key-disabled:
+      description: The request was rejected because the specified KMS key is disabled.
+      parent: conflict
+      status: 409
+      title: Key is disabled
+  codes:
+    unknown-value: '{name} holds an unsupported value'
+    unknown-field: '{name} is not a known field'
+    invalid-data: '{name} is not valid'
+    too-small: '{name} is too small'
+    too-long: '{name} is too long'
+    already-exists: '{name} already exists'
+    invalid-format: '{name} has the wrong format'
+    required: '{name} is required'
+    not-allowed: '{name} is not allowed here'
+    too-large: '{name} is too large'
 x-topics:
   - title: API Request Signature
     content: |+

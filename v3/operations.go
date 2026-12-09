@@ -12286,7 +12286,7 @@ func (c Client) ListKeyStores(ctx context.Context) (*ListKeyStoresResponse, erro
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("ListKeyStores: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
 		}))
 	}
 
@@ -12331,7 +12331,8 @@ func (c Client) CreateKeyStore(ctx context.Context, req CreateKeyStoreRequest) (
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("CreateKeyStore: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 
@@ -12369,7 +12370,9 @@ func (c Client) DeleteKeyStore(ctx context.Context, id UUID) (*SuccessResponse, 
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("DeleteKeyStore: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 
@@ -12407,7 +12410,8 @@ func (c Client) GetKeyStore(ctx context.Context, id UUID) (*GetKeyStoreResponse,
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("GetKeyStore: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
 		}))
 	}
 
@@ -12445,7 +12449,9 @@ func (c Client) ConnectKeyStore(ctx context.Context, id UUID) (*SuccessResponse,
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("ConnectKeyStore: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 
@@ -12483,7 +12489,8 @@ func (c Client) DisconnectKeyStore(ctx context.Context, id UUID) (*SuccessRespon
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("DisconnectKeyStore: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
 		}))
 	}
 
@@ -12528,7 +12535,9 @@ func (c Client) UpdateKeyStore(ctx context.Context, id UUID, req UpdateKeyStoreR
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("UpdateKeyStore: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 
@@ -12585,7 +12594,7 @@ func (c Client) ListKmsKeys(ctx context.Context) (*ListKmsKeysResponse, error) {
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("ListKmsKeys: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
 		}))
 	}
 
@@ -12630,7 +12639,9 @@ func (c Client) CreateKmsKey(ctx context.Context, req CreateKmsKeyRequest) (*Cre
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("CreateKmsKey: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 
@@ -12668,7 +12679,8 @@ func (c Client) GetKmsKey(ctx context.Context, id UUID) (*GetKmsKeyResponse, err
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("GetKmsKey: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
 		}))
 	}
 
@@ -12706,7 +12718,9 @@ func (c Client) CancelKmsKeyDeletion(ctx context.Context, id UUID) (*SuccessResp
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("CancelKmsKeyDeletion: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 
@@ -12751,7 +12765,9 @@ func (c Client) Decrypt(ctx context.Context, id UUID, req DecryptRequest) (*Decr
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("Decrypt: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 
@@ -12789,7 +12805,9 @@ func (c Client) DisableKmsKey(ctx context.Context, id UUID) (*SuccessResponse, e
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("DisableKmsKey: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 
@@ -12827,7 +12845,9 @@ func (c Client) DisableKmsKeyRotation(ctx context.Context, id UUID) (*DisableKms
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("DisableKmsKeyRotation: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 
@@ -12865,7 +12885,9 @@ func (c Client) EnableKmsKey(ctx context.Context, id UUID) (*SuccessResponse, er
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("EnableKmsKey: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 
@@ -12910,7 +12932,9 @@ func (c Client) EnableKmsKeyRotation(ctx context.Context, id UUID, req EnableKms
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("EnableKmsKeyRotation: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 
@@ -12955,7 +12979,9 @@ func (c Client) Encrypt(ctx context.Context, id UUID, req EncryptRequest) (*Encr
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("Encrypt: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 
@@ -13000,7 +13026,9 @@ func (c Client) GenerateDataKey(ctx context.Context, id UUID, req GenerateDataKe
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("GenerateDataKey: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 
@@ -13038,7 +13066,9 @@ func (c Client) GetPublicKey(ctx context.Context, id UUID) (*GetPublicKeyRespons
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("GetPublicKey: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 
@@ -13076,7 +13106,8 @@ func (c Client) ListKmsKeyRotations(ctx context.Context, id UUID) (*ListKmsKeyRo
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("ListKmsKeyRotations: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
 		}))
 	}
 
@@ -13121,7 +13152,9 @@ func (c Client) ReEncrypt(ctx context.Context, id UUID, req ReEncryptRequest) (*
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("ReEncrypt: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 
@@ -13166,7 +13199,9 @@ func (c Client) ReplicateKmsKey(ctx context.Context, id UUID, req ReplicateKmsKe
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("ReplicateKmsKey: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 
@@ -13204,7 +13239,9 @@ func (c Client) RotateKmsKey(ctx context.Context, id UUID) (*RotateKmsKeyRespons
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("RotateKmsKey: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 
@@ -13249,7 +13286,9 @@ func (c Client) ScheduleKmsKeyDeletion(ctx context.Context, id UUID, req Schedul
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("ScheduleKmsKeyDeletion: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 
@@ -13294,13 +13333,62 @@ func (c Client) Sign(ctx context.Context, id UUID, req SignRequest) (*SignRespon
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("Sign: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 
 	bodyresp := new(SignResponse)
 	if err := prepareJSONResponse(response, bodyresp); err != nil {
 		return nil, fmt.Errorf("Sign: prepare JSON response: %w", err)
+	}
+
+	return bodyresp, nil
+}
+
+// Updates the description of a KMS Key. On a multi-zone key, the change is propagated to its replicas.
+func (c Client) UpdateKmsKeyDescription(ctx context.Context, id UUID, req UpdateKmsKeyDescriptionRequest) (*SuccessResponse, error) {
+	path := fmt.Sprintf("/kms-key/%v/update-description", id)
+
+	body, err := prepareJSONBody(req)
+	if err != nil {
+		return nil, fmt.Errorf("UpdateKmsKeyDescription: prepare JSON body: %w", err)
+	}
+
+	request, err := http.NewRequestWithContext(ctx, "POST", c.serverEndpoint+path, body)
+	if err != nil {
+		return nil, fmt.Errorf("UpdateKmsKeyDescription: new request: %w", err)
+	}
+
+	request.Header.Add("User-Agent", c.getUserAgent())
+
+	request.Header.Add("Content-Type", "application/json")
+
+	if err := c.executeRequestInterceptors(ctx, request); err != nil {
+		return nil, fmt.Errorf("UpdateKmsKeyDescription: execute request editors: %w", err)
+	}
+
+	if err := c.signRequest(request); err != nil {
+		return nil, fmt.Errorf("UpdateKmsKeyDescription: sign request: %w", err)
+	}
+
+	response, err := c.do(request)
+	if err != nil {
+		return nil, fmt.Errorf("UpdateKmsKeyDescription: http client do: %w", err)
+	}
+
+	if err := handleHTTPErrorResp(response); err != nil {
+		return nil, fmt.Errorf("UpdateKmsKeyDescription: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
+		}))
+	}
+
+	bodyresp := new(SuccessResponse)
+	if err := prepareJSONResponse(response, bodyresp); err != nil {
+		return nil, fmt.Errorf("UpdateKmsKeyDescription: prepare JSON response: %w", err)
 	}
 
 	return bodyresp, nil
@@ -13339,7 +13427,9 @@ func (c Client) Verify(ctx context.Context, id UUID, req VerifyRequest) (*Verify
 
 	if err := handleHTTPErrorResp(response); err != nil {
 		return nil, fmt.Errorf("Verify: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
-			400: func() any { return new(ErrorResponse) },
+			400: func() any { return new(Problem) },
+			404: func() any { return new(Problem) },
+			409: func() any { return new(Problem) },
 		}))
 	}
 

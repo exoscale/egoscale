@@ -65,6 +65,7 @@ func run(openAPISpec, genPathDir, packageName string) error {
 		{name: "schemas.go", build: b.Schemas},
 		{name: "constants.go", build: b.Constants},
 		{name: "operations.go", build: b.Operations},
+		{name: "problems.go", build: b.Problems},
 	}
 	for i, o := range outputs {
 		decls, err := o.build(packageName)

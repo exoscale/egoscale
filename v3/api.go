@@ -73,7 +73,7 @@ polling:
 			if err != nil {
 				subsequentErrors++
 				if subsequentErrors >= abortErrorsCount {
-					return nil, err
+					return nil, fmt.Errorf("operation: %q: %w", op.ID, err)
 				}
 				continue
 			}

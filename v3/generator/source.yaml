@@ -8,6 +8,14 @@ info:
     url: https://portal.exoscale.com/tickets
   title: Exoscale API
   description: Infrastructure automation API, allowing programmatic access to all Exoscale products and services.
+security:
+  - exoscale-auth: []
+securitySchemes:
+  exoscale-auth:
+    type: apiKey
+    in: header
+    name: Authorization
+    description: Requests are signed using the EXO2-HMAC-SHA256 scheme, see the "API Request Signature" topic for the signature format.
 tags:
   - description: IAM roles lets you define logical sets of policies to grant to users and API keys.
     parent: iam
@@ -14758,6 +14766,7 @@ paths:
       parameters: []
       summary: List Zones
       operationId: list-zones
+      security: []
   /instance-pool:
     get:
       tags:
@@ -15224,6 +15233,7 @@ paths:
       parameters: []
       summary: List Compute instance Types
       operationId: list-instance-types
+      security: []
   /ai/deployment:
     post:
       tags:
@@ -22992,6 +23002,7 @@ paths:
             type: string
       summary: List Templates
       operationId: list-templates
+      security: []
     post:
       tags:
         - template

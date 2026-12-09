@@ -15,8 +15,6 @@ type Config struct {
 	Acronyms map[string]string `yaml:"acronyms"`
 	// IgnoredSchemas are component schemas not rendered.
 	IgnoredSchemas []string `yaml:"ignored-schemas"`
-	// SkipAuthOperations are operation IDs called without credentials.
-	SkipAuthOperations []string `yaml:"skip-auth-operations"`
 	// RefOverrides replace the Go type of referenced schemas, per Go type name
 	// (e.g. CreateInstanceRequest: "#/components/schemas/template-ref" -> Template).
 	RefOverrides map[string]map[string]string `yaml:"ref-overrides"`

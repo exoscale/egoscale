@@ -73,7 +73,7 @@ func (b *Builder) operation(decls *[]ir.Decl, path, method string, op *v3.Operat
 		QueryOpts:      queryOpts,
 		Return:         b.returnType(funcName, op),
 		ErrorResponses: b.errorResponses(funcName, op),
-		SkipAuth:       b.skipAuth(op.OperationId),
+		Anonymous:      anonymous(op),
 	}
 	o.Path, o.PathArgs = b.urlPath(path, op)
 

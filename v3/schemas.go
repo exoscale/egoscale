@@ -882,6 +882,14 @@ type DBAASExternalIntegration struct {
 	Type   EnumExternalEndpointTypes `json:"type" validate:"required"`
 }
 
+type DBAASGrafanaTargetVersions string
+
+const (
+	DBAASGrafanaTargetVersions12 DBAASGrafanaTargetVersions = "12"
+	DBAASGrafanaTargetVersions13 DBAASGrafanaTargetVersions = "13"
+	DBAASGrafanaTargetVersions11 DBAASGrafanaTargetVersions = "11"
+)
+
 type DBAASIntegration struct {
 	// Description of the integration
 	Description string `json:"description,omitempty"`
@@ -6054,7 +6062,8 @@ type SecurityGroup struct {
 	// Security Group external sources
 	ExternalSources []string `json:"external-sources,omitempty"`
 	// Security Group ID
-	ID UUID `json:"id,omitempty"`
+	ID     UUID   `json:"id,omitempty"`
+	Labels Labels `json:"labels,omitempty"`
 	// Security Group name
 	Name string `json:"name,omitempty" validate:"omitempty,gte=1,lte=255"`
 	// Security Group rules

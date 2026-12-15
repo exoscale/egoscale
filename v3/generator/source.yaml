@@ -1477,6 +1477,9 @@ paths:
                   type: string
                   maxLength: 255
                   description: Security Group description
+                labels:
+                  $ref: '#/components/schemas/labels'
+                  description: Resource labels
               required:
                 - name
       operationId: create-security-group
@@ -1504,6 +1507,16 @@ paths:
             enum:
               - private
               - public
+        - in: query
+          required: false
+          name: labels
+          schema:
+            type: object
+            additionalProperties:
+              type: string
+              maxLength: 255
+            description: Labels to filter on, sent as deepObject `labels[<key>]=<value>` query parameters (e.g. `labels[env]=prod`); each key and value is at most 255 characters
+          style: deepObject
       summary: List Security Groups.
       description: |-
         Lists security groups. When visibility is set to public, lists public security groups.
@@ -4846,6 +4859,9 @@ paths:
                   type: string
                   maxLength: 255
                   description: Security Group description
+                labels:
+                  $ref: '#/components/schemas/labels'
+                  description: Resource labels
       operationId: update-security-group
     delete:
       tags:
@@ -11418,6 +11434,9 @@ paths:
                 termination-protection:
                   type: boolean
                   description: Service is protected against termination and powering off
+                version:
+                  type: string
+                  description: Grafana major version
                 grafana-settings:
                   $ref: '#/components/schemas/json-schema-grafana'
                   description: Grafana specific settings
@@ -11485,6 +11504,9 @@ paths:
                 termination-protection:
                   type: boolean
                   description: Service is protected against termination and powering off
+                version:
+                  $ref: '#/components/schemas/dbaas-grafana-target-versions'
+                  description: Grafana major version
                 fork-from-service:
                   $ref: '#/components/schemas/dbaas-service-name'
                   description: Service to fork from
@@ -13459,7 +13481,17 @@ paths:
           required: false
           name: labels
           schema:
-            type: string
+            oneOf:
+              - type: string
+                pattern: ^([^\s=]{1,255}=[^\s=]{1,255})( [^\s=]{1,255}=[^\s=]{1,255})*$
+                example: env=prod team=sre
+                description: 'Legacy filter: a space-separated list of `key=value` pairs, e.g. `env=prod team=sre`.'
+              - type: object
+                additionalProperties:
+                  type: string
+                  maxLength: 255
+                description: Filter sent as `labels[<key>]=<value>` query parameters (e.g. `labels[env]=prod`).
+            description: Labels to filter on, either as a legacy space-separated `key=value` string (`labels=env=prod team=sre`) or as deepObject `labels[<key>]=<value>` query parameters; each key and value is at most 255 characters, malformed entries are rejected
       summary: List Compute instances
       description: ""
       operationId: list-instances
@@ -16453,6 +16485,12 @@ components:
           type: string
           description: Opensearch password
       description: Opensearch User secrets
+    dbaas-grafana-target-versions:
+      type: string
+      enum:
+        - "12"
+        - "13"
+        - "11"
     access-key-resource:
       type: object
       properties:
@@ -23006,6 +23044,9 @@ components:
           uniqueItems: true
           writeOnly: true
           description: Security Group rules
+        labels:
+          $ref: '#/components/schemas/labels'
+          description: Resource labels
       description: Security Group
     zone:
       type: object

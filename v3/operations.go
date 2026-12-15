@@ -3799,7 +3799,8 @@ type CreateDBAASServiceGrafanaRequest struct {
 	// Subscription plan
 	Plan string `json:"plan" validate:"required,gte=1,lte=128"`
 	// Service is protected against termination and powering off
-	TerminationProtection *bool `json:"termination-protection,omitempty"`
+	TerminationProtection *bool                      `json:"termination-protection,omitempty"`
+	Version               DBAASGrafanaTargetVersions `json:"version,omitempty"`
 }
 
 // Create a DBaaS Grafana service
@@ -3877,6 +3878,8 @@ type UpdateDBAASServiceGrafanaRequest struct {
 	Plan string `json:"plan,omitempty" validate:"omitempty,gte=1,lte=128"`
 	// Service is protected against termination and powering off
 	TerminationProtection *bool `json:"termination-protection,omitempty"`
+	// Grafana major version
+	Version string `json:"version,omitempty"`
 }
 
 // Update a DBaaS Grafana service
@@ -10862,7 +10865,7 @@ func ListInstancesWithIPAddress(ipAddress string) ListInstancesOpt {
 	}
 }
 
-func ListInstancesWithLabels(labels string) ListInstancesOpt {
+func ListInstancesWithLabels(labels any) ListInstancesOpt {
 	return func(q url.Values) {
 		q.Add("labels", fmt.Sprint(labels))
 	}
@@ -14929,11 +14932,22 @@ const (
 	ListSecurityGroupsVisibilityPublic  ListSecurityGroupsVisibility = "public"
 )
 
+// Labels to filter on, sent as deepObject `labels[<key>]=<value>` query parameters (e.g. `labels[env]=prod`); each key and value is at most 255 characters
+type ListSecurityGroupsLabels map[string]string
+
 type ListSecurityGroupsOpt func(url.Values)
 
 func ListSecurityGroupsWithVisibility(visibility ListSecurityGroupsVisibility) ListSecurityGroupsOpt {
 	return func(q url.Values) {
 		q.Add("visibility", fmt.Sprint(visibility))
+	}
+}
+
+func ListSecurityGroupsWithLabels(labels ListSecurityGroupsLabels) ListSecurityGroupsOpt {
+	return func(q url.Values) {
+		for k, v := range labels {
+			q.Add("labels["+k+"]", fmt.Sprint(v))
+		}
 	}
 }
 
@@ -14987,6 +15001,7 @@ func (c Client) ListSecurityGroups(ctx context.Context, opts ...ListSecurityGrou
 type CreateSecurityGroupRequest struct {
 	// Security Group description
 	Description string `json:"description,omitempty" validate:"omitempty,lte=255"`
+	Labels      Labels `json:"labels,omitempty"`
 	// Security Group name
 	Name string `json:"name" validate:"required,gte=1,lte=255"`
 }
@@ -15109,6 +15124,7 @@ func (c Client) GetSecurityGroup(ctx context.Context, id UUID) (*SecurityGroup, 
 type UpdateSecurityGroupRequest struct {
 	// Security Group description
 	Description string `json:"description,omitempty" validate:"omitempty,lte=255"`
+	Labels      Labels `json:"labels,omitempty"`
 	// Security Group name
 	Name string `json:"name,omitempty" validate:"omitempty,gte=1,lte=255"`
 }

@@ -306,7 +306,7 @@ func (c *Client) WithHTTPClient(client *http.Client) *Client {
 func (c *Client) WithRequestInterceptor(f ...RequestInterceptorFn) *Client {
 	clone := cloneClient(c)
 
-	clone.requestInterceptors = append(clone.requestInterceptors, f...)
+	clone.requestInterceptors = append(slices.Clip(clone.requestInterceptors), f...)
 
 	return clone
 }

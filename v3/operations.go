@@ -865,39 +865,39 @@ func (c Client) GetModel(ctx context.Context, id UUID) (*GetModelResponse, error
 	return bodyresp, nil
 }
 
-// Get per-org Unit Of Measurement (UOM) consumption quota (UOM/min). Null means unlimited. UOM represents weighted units across different AI workloads (e.g., tokens for LLMs, minutes for TTS, pages for OCR).
-func (c Client) GetUserOrgConsumptionQuota(ctx context.Context) (*OrgConsumptionQuotaResponse, error) {
-	path := "/ai/quota"
+// Organization rate limit multiplier. Set to 1 to use model defaults.
+func (c Client) GetUserOrgRateLimit(ctx context.Context) (*OrgRateLimitResponse, error) {
+	path := "/ai/rate-limit"
 
 	request, err := http.NewRequestWithContext(ctx, "GET", c.serverEndpoint+path, nil)
 	if err != nil {
-		return nil, fmt.Errorf("GetUserOrgConsumptionQuota: new request: %w", err)
+		return nil, fmt.Errorf("GetUserOrgRateLimit: new request: %w", err)
 	}
 
 	request.Header.Add("User-Agent", c.getUserAgent())
 
 	if err := c.executeRequestInterceptors(ctx, request); err != nil {
-		return nil, fmt.Errorf("GetUserOrgConsumptionQuota: execute request editors: %w", err)
+		return nil, fmt.Errorf("GetUserOrgRateLimit: execute request editors: %w", err)
 	}
 
 	if err := c.signRequest(request); err != nil {
-		return nil, fmt.Errorf("GetUserOrgConsumptionQuota: sign request: %w", err)
+		return nil, fmt.Errorf("GetUserOrgRateLimit: sign request: %w", err)
 	}
 
 	response, err := c.do(request)
 	if err != nil {
-		return nil, fmt.Errorf("GetUserOrgConsumptionQuota: http client do: %w", err)
+		return nil, fmt.Errorf("GetUserOrgRateLimit: http client do: %w", err)
 	}
 
 	if err := handleHTTPErrorResp(response); err != nil {
-		return nil, fmt.Errorf("GetUserOrgConsumptionQuota: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
+		return nil, fmt.Errorf("GetUserOrgRateLimit: http response: %w", decodeAPIErrorResponse(err, map[int]func() any{
 			404: func() any { return new(ErrorResponse) },
 		}))
 	}
 
-	bodyresp := new(OrgConsumptionQuotaResponse)
+	bodyresp := new(OrgRateLimitResponse)
 	if err := prepareJSONResponse(response, bodyresp); err != nil {
-		return nil, fmt.Errorf("GetUserOrgConsumptionQuota: prepare JSON response: %w", err)
+		return nil, fmt.Errorf("GetUserOrgRateLimit: prepare JSON response: %w", err)
 	}
 
 	return bodyresp, nil

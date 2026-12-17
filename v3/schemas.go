@@ -7,6 +7,50 @@ import (
 	"time"
 )
 
+type AblaufOperationState string
+
+const (
+	AblaufOperationStatePending AblaufOperationState = "pending"
+	AblaufOperationStateSuccess AblaufOperationState = "success"
+	AblaufOperationStateFailure AblaufOperationState = "failure"
+	AblaufOperationStateTimeout AblaufOperationState = "timeout"
+)
+
+type AblaufProblem struct {
+	Title string `json:"title" validate:"required"`
+	Type  string `json:"type" validate:"required"`
+}
+
+type AblaufPublicOperationReason string
+
+const (
+	AblaufPublicOperationReasonUnknown     AblaufPublicOperationReason = "unknown"
+	AblaufPublicOperationReasonUnavailable AblaufPublicOperationReason = "unavailable"
+	AblaufPublicOperationReasonInterrupted AblaufPublicOperationReason = "interrupted"
+	AblaufPublicOperationReasonIncorrect   AblaufPublicOperationReason = "incorrect"
+	AblaufPublicOperationReasonForbidden   AblaufPublicOperationReason = "forbidden"
+	AblaufPublicOperationReasonUnsupported AblaufPublicOperationReason = "unsupported"
+	AblaufPublicOperationReasonNotFound    AblaufPublicOperationReason = "not-found"
+	AblaufPublicOperationReasonConflict    AblaufPublicOperationReason = "conflict"
+	AblaufPublicOperationReasonFault       AblaufPublicOperationReason = "fault"
+	AblaufPublicOperationReasonBusy        AblaufPublicOperationReason = "busy"
+	AblaufPublicOperationReasonPartial     AblaufPublicOperationReason = "partial"
+)
+
+type AblaufPublicOperationReference struct {
+	Command string `json:"command" validate:"required"`
+	ID      UUID   `json:"id" validate:"required"`
+	Link    string `json:"link" validate:"required"`
+}
+
+type AblaufPublicOperation struct {
+	ID        UUID                            `json:"id" validate:"required"`
+	Message   string                          `json:"message,omitempty"`
+	Reason    AblaufPublicOperationReason     `json:"reason,omitempty"`
+	Reference *AblaufPublicOperationReference `json:"reference,omitempty"`
+	State     AblaufOperationState            `json:"state" validate:"required"`
+}
+
 type AccessKeyType string
 
 const (
@@ -258,8 +302,8 @@ type CreateDeploymentRequest struct {
 	Name string `json:"name" validate:"required,gte=1"`
 	// Billing identifier for this deployment. Used by the Router for usage counters and Kafka events.
 	ProductName string `json:"product-name,omitempty" validate:"omitempty,gte=1,lte=256"`
-	// Number of replicas (>=1)
-	Replicas int64 `json:"replicas" validate:"required,gte=1"`
+	// Number of replicas (1-100)
+	Replicas int64 `json:"replicas" validate:"required,gte=1,lte=100"`
 }
 
 type CreateKeyStoreRequestType string
@@ -313,8 +357,8 @@ type CreateKmsKeyRequest struct {
 	KeySpec CreateKmsKeyRequestKeySpec `json:"key-spec,omitempty"`
 	// True if this is a multi-zone key.
 	MultiZone *bool `json:"multi-zone,omitempty"`
-	// A human-readable display name uniquely identifying the KMS key within the tenant space.
-	Name string `json:"name" validate:"required"`
+	// A human-readable display name uniquely identifying the KMS key within the tenant space (1 to 256 characters).
+	Name string `json:"name" validate:"required,gte=1,lte=256"`
 	// Indicates the source of the key material, either generated and held within Exoscale KMS, or backed by an external key store.
 	Source CreateKmsKeyRequestSource `json:"source,omitempty"`
 	Usage  CreateKmsKeyRequestUsage  `json:"usage,omitempty"`
@@ -2433,8 +2477,8 @@ const (
 type EncryptRequest struct {
 	// The encryption algorithm this key must use. Validated against the key's actual cryptographic profile. Required for asymmetric keys. Symmetric keys use AES_256 when it is omitted.
 	EncryptionAlgorithm EncryptRequestEncryptionAlgorithm `json:"encryption-algorithm,omitempty"`
-	// Base64-encoded bytes to be used as the Additional Authenticated Data (AAD) for encryption integrity.
-	EncryptionContext *[]byte `json:"encryption-context,omitempty"`
+	// Base64-encoded bytes to be used as the Additional Authenticated Data (AAD) for encryption integrity (up to 6144 decoded bytes).
+	EncryptionContext *[]byte `json:"encryption-context,omitempty" validate:"omitempty,lte=8192"`
 	// The Base64-encoded plaintext data you wish to encrypt (1-4096 decoded bytes).
 	Plaintext []byte `json:"plaintext" validate:"required,gte=1,lte=5464"`
 }
@@ -2698,8 +2742,8 @@ const (
 
 type GenerateDataKeyRequest struct {
 	BytesCount int `json:"bytes-count,omitempty" validate:"omitempty,gte=1,lte=1024"`
-	// Base64-encoded Additional Authenticated Data binding key generation parameters securely to operational scope.
-	EncryptionContext *[]byte                       `json:"encryption-context,omitempty"`
+	// Base64-encoded Additional Authenticated Data binding key generation parameters securely to operational scope (up to 6144 decoded bytes).
+	EncryptionContext *[]byte                       `json:"encryption-context,omitempty" validate:"omitempty,lte=8192"`
 	KeySpec           GenerateDataKeyRequestKeySpec `json:"key-spec,omitempty"`
 }
 
@@ -2890,6 +2934,7 @@ const (
 	GetModelResponseLifecycleStatusActive     GetModelResponseLifecycleStatus = "active"
 	GetModelResponseLifecycleStatusDeprecated GetModelResponseLifecycleStatus = "deprecated"
 	GetModelResponseLifecycleStatusEol        GetModelResponseLifecycleStatus = "eol"
+	GetModelResponseLifecycleStatusInternal   GetModelResponseLifecycleStatus = "internal"
 	GetModelResponseLifecycleStatusNull       GetModelResponseLifecycleStatus = "null"
 )
 
@@ -3133,6 +3178,7 @@ const (
 	InferenceEngineVersion0320 InferenceEngineVersion = "0.32.0"
 	InferenceEngineVersion0330 InferenceEngineVersion = "0.33.0"
 	InferenceEngineVersion0340 InferenceEngineVersion = "0.34.0"
+	InferenceEngineVersion0350 InferenceEngineVersion = "0.35.0"
 )
 
 // Router flush payload: the router's full in-memory usage map with flush identity fields
@@ -5369,6 +5415,7 @@ const (
 	ListModelsResponseEntryLifecycleStatusActive     ListModelsResponseEntryLifecycleStatus = "active"
 	ListModelsResponseEntryLifecycleStatusDeprecated ListModelsResponseEntryLifecycleStatus = "deprecated"
 	ListModelsResponseEntryLifecycleStatusEol        ListModelsResponseEntryLifecycleStatus = "eol"
+	ListModelsResponseEntryLifecycleStatusInternal   ListModelsResponseEntryLifecycleStatus = "internal"
 	ListModelsResponseEntryLifecycleStatusNull       ListModelsResponseEntryLifecycleStatus = "null"
 )
 
@@ -5781,10 +5828,10 @@ type Operation struct {
 	State OperationState `json:"state,omitempty"`
 }
 
-// Per-org Unit Of Measurement (UOM) consumption quota response
-type OrgConsumptionQuotaResponse struct {
-	// Per-org Unit Of Measurement (UOM) consumption quota (UOM/min). Null means unlimited. UOM represents weighted units across different AI workloads (e.g., tokens for LLMs, minutes for TTS, pages for OCR).
-	QuotaUomPerMinute *int `json:"quota-uom-per-minute,omitempty" validate:"omitempty,gte=0"`
+// Organization rate limit multiplier. Set to 1 to use model defaults.
+type OrgRateLimitResponse struct {
+	// Multiplier applied to every public model limit; 1 uses defaults.
+	RateLimitMultiplier float64 `json:"rate-limit-multiplier,omitempty" validate:"omitempty,lte=100"`
 }
 
 // Organization
@@ -5908,8 +5955,8 @@ const (
 type ReEncryptRequestDestination struct {
 	// The encryption algorithm the destination key must use. Validated against the key's actual cryptographic profile. Required for asymmetric keys. Symmetric keys use AES_256 when it is omitted.
 	EncryptionAlgorithm ReEncryptRequestDestinationEncryptionAlgorithm `json:"encryption-algorithm,omitempty"`
-	// Optional new Base64-encoded encryption context to apply under the target destination envelope.
-	EncryptionContext *[]byte `json:"encryption-context,omitempty"`
+	// Optional new Base64-encoded encryption context to apply under the target destination envelope (up to 6144 decoded bytes).
+	EncryptionContext *[]byte `json:"encryption-context,omitempty" validate:"omitempty,lte=8192"`
 	// The ID of the target key chosen to encapsulate the newly shifted data translation.
 	Key UUID `json:"key" validate:"required"`
 }
@@ -6041,8 +6088,8 @@ type Route struct {
 
 // Scale AI deployment
 type ScaleDeploymentRequest struct {
-	// Number of replicas (>=0)
-	Replicas int64 `json:"replicas" validate:"required,gte=0"`
+	// Number of replicas (0-100)
+	Replicas int64 `json:"replicas" validate:"required,gte=0,lte=100"`
 }
 
 type ScheduleKmsKeyDeletionRequest struct {
@@ -6141,12 +6188,6 @@ type SecurityGroupRule struct {
 	SecurityGroup *SecurityGroupResource `json:"security-group,omitempty"`
 	// Start port of the range
 	StartPort int64 `json:"start-port,omitempty" validate:"omitempty,gte=1,lte=65535"`
-}
-
-// Request to set per-org Unit Of Measurement (UOM) consumption quota
-type SetOrgConsumptionQuotaRequest struct {
-	// Per-org Unit Of Measurement (UOM) consumption quota (UOM/min). Pass null to remove the limit. UOM represents weighted units across different AI workloads (e.g., tokens for LLMs, minutes for TTS, pages for OCR).
-	QuotaUomPerMinute *int `json:"quota-uom-per-minute,omitempty" validate:"omitempty,gte=0"`
 }
 
 type SignRequestMessageType string
@@ -6681,8 +6722,8 @@ type UpdateAIAPIKeyResponse struct {
 
 // Update AI deployment
 type UpdateDeploymentRequest struct {
-	// Optional extra inference engine server CLI args
-	InferenceEngineParameters []string `json:"inference-engine-parameters,omitempty"`
+	// Extra CLI arguments for the inference engine server. A list replaces the current arguments. An empty list removes all the arguments. Null or no value keeps the current arguments.
+	InferenceEngineParameters []string `json:"inference-engine-parameters"`
 	// Inference engine version
 	InferenceEngineVersion InferenceEngineVersion `json:"inference-engine-version,omitempty"`
 	// Deployment name

@@ -4908,6 +4908,27 @@ paths:
             format: uuid
       summary: Delete a DBaaS ClickHouse role
       operationId: delete-dbaas-clickhouse-role
+  /ai/rate-limit:
+    get:
+      tags:
+        - ai-api-key
+      responses:
+        "404":
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/error-response'
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/org-rate-limit-response'
+      parameters: []
+      summary: '[BETA] Get Organization Rate Limit'
+      description: Organization rate limit multiplier. Set to 1 to use model defaults.
+      operationId: get-user-org-rate-limit
   /sks-cluster/{id}/authority/{authority}/cert:
     get:
       tags:
@@ -12458,27 +12479,6 @@ paths:
             $ref: '#/components/schemas/dbaas-user-username'
       summary: Reveal the secrets of a DBaaS Valkey user
       operationId: reveal-dbaas-valkey-user-password
-  /ai/quota:
-    get:
-      tags:
-        - ai-api-key
-      responses:
-        "404":
-          description: Not Found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/error-response'
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/org-consumption-quota-response'
-      parameters: []
-      summary: '[BETA] Get Organization Consumption Quota'
-      description: Get per-org Unit Of Measurement (UOM) consumption quota (UOM/min). Null means unlimited. UOM represents weighted units across different AI workloads (e.g., tokens for LLMs, minutes for TTS, pages for OCR).
-      operationId: get-user-org-consumption-quota
   /dbaas-postgres/{name}:
     put:
       tags:
@@ -14817,7 +14817,8 @@ components:
           type: string
           format: byte
           nullable: true
-          description: Base64-encoded Additional Authenticated Data binding key generation parameters securely to operational scope.
+          maxLength: 8192
+          description: Base64-encoded Additional Authenticated Data binding key generation parameters securely to operational scope (up to 6144 decoded bytes).
     recompute-bundle-response:
       description: Response from bundle recompute operation
       properties:
@@ -16162,16 +16163,6 @@ components:
                 type: string
               node:
                 type: string
-    set-org-consumption-quota-request:
-      description: Request to set per-org Unit Of Measurement (UOM) consumption quota
-      properties:
-        quota-uom-per-minute:
-          description: Per-org Unit Of Measurement (UOM) consumption quota (UOM/min). Pass null to remove the limit. UOM represents weighted units across different AI workloads (e.g., tokens for LLMs, minutes for TTS, pages for OCR).
-          type:
-            - integer
-            - "null"
-          minimum: 0
-      type: object
     vpc:
       type: object
       properties:
@@ -16473,7 +16464,8 @@ components:
         - 0.32.0
         - 0.33.0
         - 0.34.0
-      default: 0.34.0
+        - 0.35.0
+      default: 0.35.0
       type: string
     dbaas-user-opensearch-secrets:
       type: object
@@ -19256,6 +19248,16 @@ components:
           type: string
           description: Kafka access key
       description: Kafka User secrets
+    org-rate-limit-response:
+      description: Organization rate limit multiplier. Set to 1 to use model defaults.
+      properties:
+        rate-limit-multiplier:
+          description: Multiplier applied to every public model limit; 1 uses defaults.
+          multipleOf: 0.1
+          maximum: 100
+          type: number
+          exclusiveMinimum: 0
+      type: object
     dbaas-endpoint-prometheus-secrets:
       type: object
       properties:
@@ -19995,16 +19997,6 @@ components:
           format: uuid
           description: Elastic IP ID
       description: Elastic IP reference
-    org-consumption-quota-response:
-      description: Per-org Unit Of Measurement (UOM) consumption quota response
-      properties:
-        quota-uom-per-minute:
-          description: Per-org Unit Of Measurement (UOM) consumption quota (UOM/min). Null means unlimited. UOM represents weighted units across different AI workloads (e.g., tokens for LLMs, minutes for TTS, pages for OCR).
-          type:
-            - integer
-            - "null"
-          minimum: 0
-      type: object
     dbaas-service-maintenance:
       type: object
       properties:
@@ -20070,11 +20062,53 @@ components:
           type: string
           minLength: 1
         inference-engine-parameters:
-          description: Optional extra inference engine server CLI args
+          description: Extra CLI arguments for the inference engine server. A list replaces the current arguments. An empty list removes all the arguments. Null or no value keeps the current arguments.
           type: array
           items:
             type: string
+          nullable: true
       type: object
+    AblaufPublicOperation:
+      properties:
+        state:
+          $ref: '#/components/schemas/AblaufOperationState'
+        reason:
+          enum:
+            - unknown
+            - unavailable
+            - interrupted
+            - incorrect
+            - forbidden
+            - unsupported
+            - not-found
+            - conflict
+            - fault
+            - busy
+            - partial
+          type: string
+        reference:
+          properties:
+            command:
+              type: string
+            link:
+              type: string
+            id:
+              format: uuid
+              type: string
+          type: object
+          required:
+            - id
+            - link
+            - command
+        id:
+          format: uuid
+          type: string
+        message:
+          type: string
+      type: object
+      required:
+        - id
+        - state
     enum-service-state:
       type: string
       enum:
@@ -20482,7 +20516,8 @@ components:
           type: string
           format: byte
           nullable: true
-          description: Base64-encoded bytes to be used as the Additional Authenticated Data (AAD) for encryption integrity.
+          maxLength: 8192
+          description: Base64-encoded bytes to be used as the Additional Authenticated Data (AAD) for encryption integrity (up to 6144 decoded bytes).
         encryption-algorithm:
           type: string
           enum:
@@ -21659,7 +21694,9 @@ components:
       properties:
         name:
           type: string
-          description: A human-readable display name uniquely identifying the KMS key within the tenant space.
+          minLength: 1
+          maxLength: 256
+          description: A human-readable display name uniquely identifying the KMS key within the tenant space (1 to 256 characters).
         description:
           type: string
           maxLength: 1024
@@ -22299,8 +22336,9 @@ components:
       description: Scale AI deployment
       properties:
         replicas:
-          description: Number of replicas (>=0)
+          description: Number of replicas (0-100)
           format: int64
+          maximum: 100
           type: integer
           minimum: 0
       type: object
@@ -23104,6 +23142,16 @@ components:
         extended-acl-enabled:
           type: boolean
           description: Enable to enforce index rules in a limited fashion for requests that use the _mget, _msearch, and _bulk APIs
+    AblaufProblem:
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+      type: object
+      required:
+        - type
+        - title
     ai-api-key-deployment-ref:
       properties:
         id:
@@ -23900,6 +23948,7 @@ components:
             - active
             - deprecated
             - eol
+            - internal
             - null
           type:
             - string
@@ -23996,6 +24045,13 @@ components:
           type: string
           description: Postgres password
       description: Postgres User secrets
+    AblaufOperationState:
+      enum:
+        - pending
+        - success
+        - failure
+        - timeout
+      type: string
     ai-api-key-models:
       description: Allowlist of public model names. An empty array denies access to all public models. Grant access to all public models with all-models instead.
       uniqueItems: true
@@ -24140,6 +24196,7 @@ components:
             - active
             - deprecated
             - eol
+            - internal
             - null
           type:
             - string
@@ -26149,7 +26206,8 @@ components:
             encryption-context:
               type: string
               format: byte
-              description: Optional new Base64-encoded encryption context to apply under the target destination envelope.
+              maxLength: 8192
+              description: Optional new Base64-encoded encryption context to apply under the target destination envelope (up to 6144 decoded bytes).
               nullable: true
             encryption-algorithm:
               type: string
@@ -26181,8 +26239,9 @@ components:
           maxLength: 256
           pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
         replicas:
-          description: Number of replicas (>=1)
+          description: Number of replicas (1-100)
           format: int64
+          maximum: 100
           type: integer
           minimum: 1
         inference-engine-parameters:

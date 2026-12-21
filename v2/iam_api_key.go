@@ -12,6 +12,7 @@ type APIKey struct {
 	Key    *string `req-for:"delete"`
 	Name   *string `req-for:"create"`
 	RoleID *string `req-for:"create"`
+	Secret *string
 }
 
 func apiKeyFromAPI(r *oapi.IamApiKey) *APIKey {
@@ -64,6 +65,9 @@ func (c *Client) CreateAPIKey(
 		Name:   *apiKey.Name,
 		RoleId: *apiKey.RoleID,
 	}
+	if apiKey.Secret != nil {
+		req.Secret = apiKey.Secret
+	}
 
 	resp, err := c.CreateApiKeyWithResponse(
 		apiv2.WithZone(ctx, zone),
@@ -78,7 +82,10 @@ func (c *Client) CreateAPIKey(
 		Name:   resp.JSON200.Name,
 		RoleID: resp.JSON200.RoleId,
 	}
-	secret = *resp.JSON200.Secret
+	// The secret is not returned when a customer-provided secret is used at creation.
+	if resp.JSON200.Secret != nil {
+		secret = *resp.JSON200.Secret
+	}
 
 	return
 }

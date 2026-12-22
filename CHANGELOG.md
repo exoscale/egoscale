@@ -4,6 +4,8 @@ Changelog
 Unreleased
 ----------
 
+- v2: IAM API keys: new optional `Secret` field on `APIKey`, passed to `CreateAPIKey`: the key is created with the customer-provided secret, which the API does not return in that case (an empty secret is returned instead)
+
 3.1.69
 ------
 - Use stable Go version in CI (#873)

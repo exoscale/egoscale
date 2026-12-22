@@ -13,6 +13,8 @@ var (
 	testAPIKeyName   = new(testSuite).randomString(10)
 	testAPIKeyRoleID = new(testSuite).randomString(10)
 	testAPIKeySecret = new(testSuite).randomString(10)
+
+	testAPIKeyCustomerSecret = new(testSuite).randomString(43)
 )
 
 func (ts *testSuite) TestClient_GetAPIKey() {
@@ -134,6 +136,53 @@ func (ts *testSuite) TestClient_CreateAPIKey() {
 	ts.Require().NoError(err)
 	ts.Require().Equal(expected, actual)
 	ts.Require().Equal(secret, testAPIKeySecret)
+}
+
+func (ts *testSuite) TestClient_CreateAPIKeyWithCustomerSecret() {
+	ts.mock().
+		On(
+			"CreateApiKeyWithResponse",
+			mock.Anything,                 // ctx
+			mock.Anything,                 // body
+			([]oapi.RequestEditorFn)(nil), // reqEditors
+		).
+		Run(func(args mock.Arguments) {
+			ts.Require().Equal(
+				oapi.CreateApiKeyJSONRequestBody{
+					Name:   testAPIKeyName,
+					RoleId: testAPIKeyRoleID,
+					Secret: &testAPIKeyCustomerSecret,
+				},
+				args.Get(1),
+			)
+		}).
+		Return(
+			&oapi.CreateApiKeyResponse{
+				HTTPResponse: &http.Response{StatusCode: http.StatusOK},
+				JSON200: &oapi.IamApiKeyCreated{
+					Key:    &testAPIKey,
+					Name:   &testAPIKeyName,
+					RoleId: &testAPIKeyRoleID,
+					// the secret is not returned when a customer-provided one is used
+				},
+			},
+			nil,
+		)
+
+	expected := &APIKey{
+		Key:    &testAPIKey,
+		Name:   &testAPIKeyName,
+		RoleID: &testAPIKeyRoleID,
+	}
+
+	actual, secret, err := ts.client.CreateAPIKey(context.Background(), testZone, &APIKey{
+		Name:   &testAPIKeyName,
+		RoleID: &testAPIKeyRoleID,
+		Secret: &testAPIKeyCustomerSecret,
+	})
+	ts.Require().NoError(err)
+	ts.Require().Equal(expected, actual)
+	ts.Require().Empty(secret)
 }
 
 func (ts *testSuite) TestClient_DeleteAPIKey() {

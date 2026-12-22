@@ -64,9 +64,7 @@ func (c *Client) CreateAPIKey(
 	req := oapi.CreateApiKeyJSONRequestBody{
 		Name:   *apiKey.Name,
 		RoleId: *apiKey.RoleID,
-	}
-	if apiKey.Secret != nil {
-		req.Secret = apiKey.Secret
+		Secret: apiKey.Secret,
 	}
 
 	resp, err := c.CreateApiKeyWithResponse(

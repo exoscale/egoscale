@@ -14,7 +14,7 @@ var (
 	testAPIKeyRoleID = new(testSuite).randomString(10)
 	testAPIKeySecret = new(testSuite).randomString(10)
 
-	testAPIKeyCustomerSecret = new(testSuite).randomString(32)
+	testAPIKeyCustomerSecret = new(testSuite).randomString(43)
 )
 
 func (ts *testSuite) TestClient_GetAPIKey() {

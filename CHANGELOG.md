@@ -4,6 +4,8 @@ Changelog
 Unreleased
 ----------
 
+- v3: add `Client.RawJSONRequest` to preserve raw JSON settings without changing generated types.
+
 3.1.69
 ------
 - Use stable Go version in CI (#873)

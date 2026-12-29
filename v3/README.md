@@ -66,6 +66,24 @@ func main() {
 }
 ```
 
+### Raw JSON requests
+
+Use the generated methods for typed requests. When settings need explicit zero values or fields
+unknown to the generated types, `RawJSONRequest` sends and returns JSON without re-encoding it.
+It uses the configured endpoint, credentials, request interceptors and HTTP client.
+Existing generated methods and types are unchanged.
+
+With `encoding/json` and `net/http` imported:
+
+```go
+reply, err := client.RawJSONRequest(ctx, http.MethodPut, "/dbaas-kafka/my-service",
+	json.RawMessage(`{"kafka-settings":{"group_initial_rebalance_delay_ms":0}}`))
+```
+
+The path is relative to the configured API endpoint and can include a query string.
+The caller still validates settings against the API schema and handles the response.
+For asynchronous operations, decode the reply into `Operation` and use `client.Wait` as usual.
+
 ### Logging
 
 Egoscale supports debug logs which are off by default. To enable logs, use `ClientOptWithLogHandler` when initializing a client or `WithLogHandler` on existing client and provide `log/slog` compatible log handler to process them. For example, using the built-in JSON handler from `log/slog`, we can setup logs like so:

@@ -4,7 +4,8 @@ Changelog
 Unreleased
 ----------
 
-- v3: add `Client.RawJSONRequest` to preserve raw JSON settings without changing generated types.
+- v3: preserve explicit zeroes and unknown fields in decoded Kafka settings, including settings read from the API.
+- v3: omit unchanged Kafka IP filters from requests while retaining explicit empty filters.
 
 3.1.69
 ------

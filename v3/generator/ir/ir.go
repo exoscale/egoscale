@@ -69,9 +69,10 @@ type EnumValue struct {
 
 // Struct is a struct type definition.
 type Struct struct {
-	Doc    string
-	Name   string
-	Fields []Field
+	Doc          string
+	Name         string
+	Fields       []Field
+	PreserveJSON bool
 }
 
 // Field is a JSON struct field.
@@ -82,6 +83,7 @@ type Field struct {
 	// JSON is the JSON property name.
 	JSON      string
 	OmitEmpty bool
+	OmitZero  bool
 	// Validate are the go-playground/validator rules, e.g. "required", "gte=1".
 	Validate []string
 }

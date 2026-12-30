@@ -210,6 +210,9 @@ func (b *Builder) array(decls *[]ir.Decl, typeName string, s *base.Schema, root 
 // object returns the struct of an object schema.
 func (b *Builder) object(decls *[]ir.Decl, typeName string, s *base.Schema, origin string) (ir.Struct, error) {
 	st := ir.Struct{Name: typeName}
+	for _, prefix := range b.cfg.PreserveJSON {
+		st.PreserveJSON = st.PreserveJSON || strings.HasPrefix(typeName, prefix)
+	}
 
 	for pair := orderedmap.SortAlpha(s.Properties).First(); pair != nil; pair = pair.Next() {
 		propName, proxy := pair.Key(), pair.Value()
@@ -302,6 +305,9 @@ func (b *Builder) object(decls *[]ir.Decl, typeName string, s *base.Schema, orig
 			field.Type = ir.Pointer{Elem: ir.Named(nestedName)}
 		}
 
+		if st.PreserveJSON && !required && (kind == kindArray || kind == kindMap) {
+			field.OmitEmpty, field.OmitZero = false, true
+		}
 		st.Fields = append(st.Fields, field)
 	}
 

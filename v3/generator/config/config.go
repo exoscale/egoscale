@@ -18,6 +18,9 @@ type Config struct {
 	// RefOverrides replace the Go type of referenced schemas, per Go type name
 	// (e.g. CreateInstanceRequest: "#/components/schemas/template-ref" -> Template).
 	RefOverrides map[string]map[string]string `yaml:"ref-overrides"`
+	// PreserveJSON keeps decoded fields, including explicit zeroes and unknown keys.
+	// Entries are Go type prefixes, including their nested object types.
+	PreserveJSON []string `yaml:"preserve-json"`
 	// Aliases are type aliases kept for backward compatibility.
 	Aliases []Alias `yaml:"aliases"`
 }

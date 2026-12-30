@@ -1,0 +1,10 @@
+
+func (v {{.Name}}) MarshalJSON() ([]byte, error) {
+	type plain {{.Name}}
+	return marshalJSONFields(plain(v), v.jsonFields)
+}
+
+func (v *{{.Name}}) UnmarshalJSON(data []byte) error {
+	type plain {{.Name}}
+	return unmarshalJSONFields(data, (*plain)(v), &v.jsonFields)
+}

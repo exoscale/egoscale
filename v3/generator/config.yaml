@@ -103,6 +103,14 @@ ref-overrides:
     "#/components/schemas/security-group-ref": SecurityGroup
     "#/components/schemas/template-ref": Template
 
+# Preserve decoded settings without changing existing exported field types.
+preserve-json:
+  - JSONSchemaKafka
+  - JSONSchemaSchemaRegistry
+  - GetDBAASSettingsKafkaResponse
+  - CreateDBAASServiceKafkaRequest
+  - UpdateDBAASServiceKafkaRequest
+
 # Type aliases kept for backward compatibility.
 aliases:
   - name: InstanceTarget

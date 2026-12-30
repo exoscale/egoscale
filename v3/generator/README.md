@@ -65,6 +65,9 @@ Generation fails, instead of writing an SDK that doesn't compile or silently cha
   reference, e.g. `CreateInstanceRequest` keeps a `*Template` field when the spec now refers to
   `template-ref`.
 - `aliases`: type aliases kept for backward compatibility (`type InstanceTarget = InstanceRef`).
+- `preserve-json`: Go type prefixes whose object types retain decoded field presence and unknown
+  fields. Optional collections use `omitzero`, keeping nil omission distinct from explicit empty
+  values. This supports Kafka settings round trips without replacing public scalar field types.
 
 ## OpenAPI extensions
 

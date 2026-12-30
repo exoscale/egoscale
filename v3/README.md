@@ -66,6 +66,29 @@ func main() {
 }
 ```
 
+### Kafka settings from JSON
+
+Kafka settings decoded with `encoding/json` retain explicit zeroes, empty values and fields not yet
+known to the SDK. Settings returned by `GetDBAASServiceKafka` retain the same information when
+encoded again. Existing exported field types are unchanged, and typed edits to decoded fields are
+included in subsequent requests.
+
+To set a numeric zero, decode it from JSON rather than using a zero-valued struct literal, which
+keeps its existing omission behaviour:
+
+```go
+var settings v3.JSONSchemaKafka
+if err := json.Unmarshal([]byte(`{"group_initial_rebalance_delay_ms":0}`), &settings); err != nil {
+	log.Fatal(err)
+}
+op, err := client.UpdateDBAASServiceKafka(ctx, "my-service", v3.UpdateDBAASServiceKafkaRequest{
+	KafkaSettings: &settings,
+})
+```
+
+Kafka request IP filters use nil to leave the filter unchanged and an empty slice to clear it.
+Decoding an explicit JSON null retains null on the wire. The API still validates settings.
+
 ### Logging
 
 Egoscale supports debug logs which are off by default. To enable logs, use `ClientOptWithLogHandler` when initializing a client or `WithLogHandler` on existing client and provide `log/slog` compatible log handler to process them. For example, using the built-in JSON handler from `log/slog`, we can setup logs like so:

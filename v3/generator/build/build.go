@@ -79,6 +79,11 @@ func (b *Builder) Check() error {
 			}
 		}
 	}
+	for _, name := range b.cfg.PreserveJSON {
+		if _, ok := b.declaredTypes[name]; !ok {
+			errs = append(errs, fmt.Errorf("preserve JSON %s: no such type in the spec", name))
+		}
+	}
 
 	return errors.Join(errs...)
 }

@@ -4,6 +4,9 @@ Changelog
 Unreleased
 ----------
 
+- v3: preserve explicit zeroes and unknown fields in decoded Kafka settings, including settings read from the API.
+- v3: omit unchanged Kafka IP filters from requests while retaining explicit empty filters.
+
 3.1.69
 ------
 - Use stable Go version in CI (#873)

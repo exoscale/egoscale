@@ -87,7 +87,13 @@ func Decl(b *bytes.Buffer, d ir.Decl) error {
 			writeDoc(b, f.Doc)
 			fmt.Fprintf(b, "%s %s %s\n", f.Name, f.Type, tag(f))
 		}
+		if d.PreserveJSON {
+			b.WriteString("jsonFields *jsonFields `json:\"-\"`\n")
+		}
 		b.WriteString("}\n")
+		if d.PreserveJSON {
+			return templates.ExecuteTemplate(b, "json.tmpl", d)
+		}
 	case ir.Aliases:
 		for _, a := range d.Aliases {
 			fmt.Fprintf(b, "type %s = %s\n", a.Name, a.Target)
@@ -117,6 +123,9 @@ func tag(f ir.Field) string {
 	t := fmt.Sprintf("json:%q", f.JSON)
 	if f.OmitEmpty {
 		t = fmt.Sprintf(`json:"%s,omitempty"`, f.JSON)
+	}
+	if f.OmitZero {
+		t = fmt.Sprintf(`json:"%s,omitzero"`, f.JSON)
 	}
 	if len(f.Validate) > 0 {
 		t += fmt.Sprintf(` validate:"%s"`, strings.Join(f.Validate, ","))
